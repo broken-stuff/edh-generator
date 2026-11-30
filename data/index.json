@@ -3,23 +3,23 @@
  "files": [
   {
    "name": "aliases.json",
-   "size": 28963,
-   "sha256": "dc2f92120a2b3ef6f6e8773f87ae9211542dc65175499bdb7280798d45fb02d9"
+   "size": 29008,
+   "sha256": "59485daf186b28acc51e5a8c199a0e0699cd9a61bec7e4b9fe70451577ebd63e"
   },
   {
-   "name": "oracle-cards-20261123100236.jsonl.gz",
-   "size": 7193667,
-   "sha256": "b47b88bd837ceefe5a8246746764f69c34b9482c2b843a3914a11f6c2382b270"
+   "name": "oracle-cards-20261130100159.jsonl.gz",
+   "size": 7192550,
+   "sha256": "a634875ef4bdcea8947ceff853b8ff59a8eb20efab83b398e564eb87d6e4e15b"
   },
   {
    "name": "rarity.json",
-   "size": 330814,
-   "sha256": "35501f20afe1a59e6ec12d14d21f18b12e1a442c79fb8cd1b91d1eeeac937577"
+   "size": 330837,
+   "sha256": "e90f2aa39d39c0e9b7c8b6dffdddf82062ef36c8b87568e5b0e190deacb0ca86"
   }
  ],
  "spellbook": {
   "manifest": "spellbook/manifest.json",
-  "variants": 123421,
-  "timestamp": "2026-11-23T18:14:42.384038+00:00"
+  "variants": 123624,
+  "timestamp": "2026-11-30T18:16:32.132661+00:00"
  }
 }
