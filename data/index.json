@@ -7,9 +7,9 @@
    "sha256": "59485daf186b28acc51e5a8c199a0e0699cd9a61bec7e4b9fe70451577ebd63e"
   },
   {
-   "name": "oracle-cards-20261130100159.jsonl.gz",
-   "size": 7192550,
-   "sha256": "a634875ef4bdcea8947ceff853b8ff59a8eb20efab83b398e564eb87d6e4e15b"
+   "name": "oracle-cards-20261207100202.jsonl.gz",
+   "size": 7192505,
+   "sha256": "c2326520f9be2390b737648a529072ff586d0f8fae595350df10028869fb4c5a"
   },
   {
    "name": "rarity.json",
@@ -19,7 +19,7 @@
  ],
  "spellbook": {
   "manifest": "spellbook/manifest.json",
-  "variants": 123624,
-  "timestamp": "2026-11-30T18:16:32.132661+00:00"
+  "variants": 126643,
+  "timestamp": "2026-12-07T18:15:44.603226+00:00"
  }
 }

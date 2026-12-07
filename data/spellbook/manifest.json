@@ -1,57 +1,57 @@
 {
  "format": "edhgen-spellbook/1",
  "source": "https://json.commanderspellbook.com/variants.json",
- "timestamp": "2026-11-30T18:16:32.132661+00:00",
+ "timestamp": "2026-12-07T18:15:44.603226+00:00",
  "version": "7.4.4",
- "variants": 123624,
- "read": 125168,
+ "variants": 126643,
+ "read": 128186,
  "skipped": {
   "status": 0,
-  "legality": 1544,
+  "legality": 1543,
   "noCards": 0
  },
- "cards": 7498,
- "features": 1101,
- "templates": 188,
+ "cards": 7502,
+ "features": 1103,
+ "templates": 190,
  "tables": {
   "file": "tables.json",
-  "bytes": 221540
+  "bytes": 221908
  },
  "shards": [
   {
    "file": "variants-000.json",
    "count": 20000,
-   "bytes": 1535514
+   "bytes": 1529571
   },
   {
    "file": "variants-001.json",
    "count": 20000,
-   "bytes": 1541682
+   "bytes": 1524274
   },
   {
    "file": "variants-002.json",
    "count": 20000,
-   "bytes": 1532259
+   "bytes": 1525812
   },
   {
    "file": "variants-003.json",
    "count": 20000,
-   "bytes": 1515093
+   "bytes": 1506650
   },
   {
    "file": "variants-004.json",
    "count": 20000,
-   "bytes": 1526586
+   "bytes": 1500732
   },
   {
    "file": "variants-005.json",
    "count": 20000,
-   "bytes": 1528336
+   "bytes": 1515916
   },
   {
    "file": "variants-006.json",
-   "count": 3624,
-   "bytes": 283859
+   "count": 6643,
+   "bytes": 513211
   }
  ]
 }
