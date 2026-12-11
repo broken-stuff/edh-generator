@@ -142,6 +142,15 @@ function legalCheck(R, label) {
   assert(n1.pt === '2/3' && n1.img === 'front/a/b/ab12-cd.jpg', 'norm keeps P/T and image path');
   assert(JSON.stringify(Object.assign({}, n1, { uri: '' })) === JSON.stringify(Object.assign({}, n2, { uri: '' })) && n2.uri === 'https://scryfall.com/card/x/1/slim-test', 'slimmed card normalises the same');
   assert(E.norm(card({ name: 'Bad Img', image_uris: { normal: 'https://evil.example/x.jpg' } })).img === '', 'image path only from cards.scryfall.io');
+  // Commander eligibility: legendary Vehicles and Spacecraft with a P/T box (CR 903.3, Edge of Eternities)
+  {
+    const V = (name, tl, o) => E.norm(card(Object.assign({ name, type_line: tl, cmc: 3 }, o || {})));
+    assert(E.commanderEligibility(V('Cmd Flagship', 'Legendary Artifact — Spacecraft', { power: '5', toughness: '5' })).ok, 'commander: legendary Spacecraft with P/T');
+    assert(E.commanderEligibility(V('Cmd Barge', 'Legendary Artifact — Vehicle', { power: '6', toughness: '5' })).ok, 'commander: legendary Vehicle with P/T');
+    assert(!E.commanderEligibility(V('Cmd Station', 'Legendary Artifact — Spacecraft')).ok, 'commander: legendary Spacecraft without P/T is not');
+    assert(!E.commanderEligibility(V('Cmd Shuttle', 'Artifact — Spacecraft', { power: '3', toughness: '3' })).ok, 'commander: nonlegendary Spacecraft is not');
+    assert(!E.commanderEligibility(V('Cmd Relic', 'Legendary Artifact')).ok, 'commander: other legendary artifacts are not');
+  }
   // Inspire me: quiz answers rank commanders, with reasons
   {
     const L = (name, tl, ot, ci, o) => E.norm(card(Object.assign({ name, type_line: 'Legendary Creature — ' + tl, oracle_text: ot, color_identity: ci.split(''), cmc: 3, power: '3', toughness: '3' }, o || {})));

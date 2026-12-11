@@ -1248,8 +1248,10 @@ const Engine = (function () {
     }
     if (c.leg !== 'legal') return { ok: false, msg: 'not legal in Commander (Scryfall legality: ' + c.leg + ')' };
     const t = cmdTraits(c);
-    if ((/\bLegendary\b/.test(c.ft) && /\bCreature\b/.test(c.ft)) || /can be your commander/i.test(c.ot) || t.isBg) return { ok: true };
-    return { ok: false, msg: 'not a legendary creature and lacks "can be your commander"' };
+    const legend = /\bLegendary\b/.test(c.ft);
+    // CR 903.3 (Edge of Eternities update, 2025): a legendary Vehicle or Spacecraft with a power/toughness box can be a commander
+    if ((legend && /\bCreature\b/.test(c.ft)) || (legend && /\b(?:Vehicle|Spacecraft)\b/.test(c.ft) && /^[^/\s]+\/[^/\s]+$/.test(c.pt || '')) || /can be your commander/i.test(c.ot) || t.isBg) return { ok: true };
+    return { ok: false, msg: 'not a legendary creature, Vehicle or Spacecraft with power/toughness, and lacks "can be your commander"' };
   }
   function pairCheck(a, b) {
     const A = cmdTraits(a), B = cmdTraits(b);
