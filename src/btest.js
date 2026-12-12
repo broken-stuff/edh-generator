@@ -23,3 +23,17 @@ const bas = B.basicsFor(entries, [cmd], cmd.ci, 36), landsNow = entries.filter(e
 assert(Object.values(bas).reduce((s, v) => s + v, 0) === Math.max(0, 36 - landsNow) && Object.keys(bas).every(x => cmd.ci.includes(x)), 'basics: fill to the land target in the commander\'s colours');
 const P = An.parseDecklist(B.exportList([cmd], entries)), K = An.pickCommanders(P, db);
 assert(K.cmds.length === 1 && K.cmds[0] === cmd && K.main.reduce((s, x) => s + x.qty, 0) === 30, 'export: the importer reads the commander and every card back');
+
+{ // buy list: unowned nonbasic cards and the commander, most expensive first, with the total
+  const ents = all.slice(0, 40).map(c => ({ c, qty: 1 }));
+  const own = new Set(ents.filter(e => !E.isBasic(e.c)).slice(0, 5).map(e => e.c.n));
+  const BL = B.toBuy([cmd], ents, own, 'usd');
+  const want = ents.filter(e => !E.isBasic(e.c) && !own.has(e.c.n)).length + 1;
+  assert(BL.n === want && BL.list.every(x => !own.has(x.c.n) && !E.isBasic(x.c)) && BL.list.some(x => x.c === cmd), 'buy list: unowned nonbasic cards plus the commander (' + BL.n + ')');
+  assert(BL.list.every((x, i) => i === 0 || (BL.list[i - 1].p || 0) >= (x.p || 0)), 'buy list: most expensive first');
+  assert(Math.abs(BL.total - BL.list.reduce((s, x) => s + (x.p || 0) * x.qty, 0)) < 1e-9, 'buy list: total is the sum of prices');
+  assert(B.toBuy([cmd], ents, null, 'usd').n === ents.filter(e => !E.isBasic(e.c)).length + 1, 'buy list: with no collection every nonbasic card is listed');
+  const P2 = An.parseDecklist(B.buyText(BL, 'plain', 'usd'));
+  assert(!P2.error && B.buyText(BL, 'plain', 'usd').split('\n').length === BL.list.length, 'buy list: one "N Name" line per card');
+  assert(B.buyText(BL, 'csv', 'usd').split('\n').length === BL.list.length + 1, 'buy list: CSV has a header and one row per card');
+}

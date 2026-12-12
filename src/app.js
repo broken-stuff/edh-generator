@@ -257,7 +257,11 @@
     document.querySelectorAll('#qBudget button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.b === bv)));
     document.querySelectorAll('#qBracket button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.br === +S.bracket)));
     document.querySelectorAll('[data-fmt]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fmt === (S.format || ''))));
-    if ($('budHint')) $('budHint').textContent = bv ? Engine.fmt(+bv, S.budget.cur || 'usd') + ' cap' : 'no limit';
+    if ($('budHint')) $('budHint').textContent = (bv ? Engine.fmt(+bv, S.budget.cur || 'usd') + ' total' : 'no limit') + (S.budget && S.budget.perCard != null && S.budget.perCard !== '' ? ' · ' + Engine.fmt(+S.budget.perCard, S.budget.cur || 'usd') + ' per card' : '');
+    if ($('capDet') && ((bv && !['25', '50', '100', '250', '500'].includes(bv)) || (S.budget && S.budget.perCard != null && S.budget.perCard !== ''))) $('capDet').open = true;
+    { const nT = [...tags].filter(t => Engine.TAGS[t]).length; if ($('themeHint')) $('themeHint').textContent = nT ? '(' + nT + ' picked)' : '(optional)'; }
+    if ($('fmtHint')) $('fmtHint').textContent = S.format === 'pdh' ? 'Pauper Commander' : '';
+    if ($('tCmd')) $('tCmd').querySelector('.sn').classList.toggle('done', !!(S.commanders && (S.commanders[0] || '').trim()));
   }
   function wireQuick() {
     const box = $('qThemes');
@@ -351,6 +355,7 @@
   }
   async function checkCommanders() {
     const note = $('cmdNote'); const names = App.S.commanders.map(s => (s || '').trim()).filter(Boolean);
+    if ($('tCmd')) $('tCmd').querySelector('.sn').classList.toggle('done', names.length > 0);
     if (!names.length) { note.textContent = ''; return; }
     let cards = [];
     if (!App.bulk) return;
@@ -439,7 +444,7 @@
   }
   function ownSumHTML() {
     const D = deckOwned(); if (!D) return '';
-    return '<span class="note"><span class="ownmk"></span> ' + D.have + ' of ' + D.n + ' nonbasic cards in your collection' + (D.miss.length ? '; the other ' + (D.n - D.have) + ' cost ' + Engine.fmt(D.cost, D.cur) : '') + '</span>';
+    return '<span class="note"><span class="ownmk"></span> ' + D.have + ' of ' + D.n + ' nonbasic cards in your collection' + (D.miss.length ? '; the other ' + (D.n - D.have) + ' cost ' + Engine.fmt(D.cost, D.cur) + ' <button type="button" class="link" data-go="buy">Buy list ›</button>' : '') + '</span>';
   }
   // Improve header: where suggestions come from
   function ownBarHTML() {
@@ -448,14 +453,18 @@
     const note = (n ? n.toLocaleString() + ' card' + (n === 1 ? '' : 's') + ' in your collection' : 'No collection yet') + ' · <button type="button" class="link" data-go="collection">' + (n ? 'edit' : 'add one') + '</button>';
     return '<div class="own-bar"><span class="note">Suggest cards from</span>' + seg + '<span class="note">' + note + '</span></div>';
   }
-  // Start: the collection tile
+  // Start: the collection tile; paste or load a list right here, or open the Collection page
   function renderOwnTile() {
     const el = $('ownTile'); if (!el) return;
     const o = ownedCards(), n = o ? o.set.size : 0, m = App.S.owned.mode || 'off';
     $('ownHint').textContent = n ? n.toLocaleString() + ' cards' : 'optional';
-    el.innerHTML = '<p class="note" style="margin:0">' + (n ? 'Your cards are marked with a green dot.' : 'Add the cards you own to see which ones a deck needs, or to build only from them.') + '</p>' +
-      (n ? '<div class="seg wide" role="radiogroup" aria-label="Use my collection">' + OWN_MODES.map(([k, l]) => '<button type="button" data-ownmode="' + k + '" aria-pressed="' + (k === m) + '">' + ({ off: 'Mark', prefer: 'Prefer', only: 'Only mine' })[k] + '</button>').join('') + '</div>' : '') +
-      '<div class="row"><button type="button" class="small" data-go="collection">' + (n ? 'Edit collection' : 'Add my collection') + ' ›</button></div>';
+    $('tOwn').querySelector('.sn').classList.toggle('done', !!n);
+    el.innerHTML = n
+      ? '<p class="note" style="margin:0">Cards you own get a green dot. The deck\'s <b>Buy list</b> shows the ones you don\'t.</p>' +
+        '<div class="seg wide" role="radiogroup" aria-label="Use my collection">' + OWN_MODES.map(([k]) => '<button type="button" data-ownmode="' + k + '" aria-pressed="' + (k === m) + '" title="' + esc(OWN_MODES.find(x => x[0] === k)[2]) + '">' + ({ off: 'Any cards', prefer: 'Prefer mine', only: 'Only mine' })[k] + '</button>').join('') + '</div>' +
+        '<div class="row"><button type="button" class="small" data-go="collection">Edit collection ›</button><span class="note" id="collNote">' + esc(App.collNote || '') + '</span></div>'
+      : '<label class="f own-in">Paste your cards ("1 Sol Ring" or just the name) or a CSV export (Moxfield, Archidekt, ManaBox, Deckbox)<textarea id="collList" rows="4" spellcheck="false" placeholder="1 Sol Ring&#10;1 Cultivate&#10;...">' + esc(App.ownDraft || '') + '</textarea></label>' +
+        '<div class="row"><button type="button" class="small primary" data-own="save">Save</button><label class="small own-file">Load a file <input type="file" id="ownFile" accept=".txt,.csv,text/plain,text/csv"></label><span class="note" id="collNote">' + esc(App.collNote || 'Optional. Stays in this browser.') + '</span></div>';
   }
   /* ---------- Collection page ---------- */
   function renderCollection() {
@@ -468,7 +477,7 @@
     const use = '<div class="tile"><div class="tile-h"><h3>Use it to</h3></div><div class="own-modes" role="radiogroup" aria-label="Use my collection">' + OWN_MODES.map(([k, l, d]) => '<button type="button" data-ownmode="' + k + '" aria-pressed="' + (k === m) + '">' + l + '<span>' + d + '</span></button>').join('') + '</div></div>';
     const D = deckOwned();
     const deck = D ? '<div class="tile"><div class="tile-h"><h3>Current deck</h3><span class="hint">' + R.commanders.map(c => esc(c.n)).join(' + ') + '</span></div><div class="own-sum"><span class="kv"><span>Owned</span><b>' + D.have + ' / ' + D.n + '</b></span><span class="kv"><span>To get</span><b>' + (D.n - D.have) + ' · ' + Engine.fmt(D.cost, D.cur) + '</b></span></div>' +
-      '<div class="row">' + (D.miss.length ? '<button type="button" class="small" data-own="buy">Copy the cards to get</button>' : '') + '<button type="button" class="small" data-go="deck">See the deck ›</button><span class="note" id="buyNote"></span></div></div>' : '';
+      '<div class="row">' + (D.miss.length ? '<button type="button" class="small primary" data-go="buy">Buy list ›</button><button type="button" class="small" data-own="buy">Copy the cards to get</button>' : '') + '<button type="button" class="small" data-go="deck">See the deck ›</button><span class="note" id="buyNote"></span></div></div>' : '';
     const next = R ? '<div class="next-tile"><p><b>Next:</b> check the deck on Analysis, then improve it' + (n && m === 'only' ? ' with your cards' : '') + '.</p><button type="button" class="primary" data-go="analysis">Analysis ›</button></div>'
       : '<div class="next-tile"><p><b>Next:</b> build a deck or import yours.</p><button type="button" class="primary" data-go="setup">Start ›</button></div>';
     $('view').innerHTML = '<div class="coll-grid">' + list + '<div style="display:flex;flex-direction:column;gap:14px;min-width:0">' + use + deck + '</div></div>' + next;
@@ -991,8 +1000,12 @@
     const SUBS = [['turns', 'Turn by turn'], ['power', 'Power'], ['fund', 'Fundamentals'], ['mana', 'Mana & interaction'], ['synergy', 'Synergy']].concat(stats ? [['stats', 'Deck stats']] : []).concat([['method', 'Method']]);
     const sub = SUBS.some(x => x[0] === App.anSub) ? App.anSub : 'turns';
     // the two profiles at full size: the five power vectors (as ScryCheck draws them) and the eight fundamentals
-    const radars = '<div class="an-grid top an-radar"><div class="an-card"><h3>Power vectors</h3>' + radarSVG(P.vectors) + '</div><div class="an-card"><h3>Fundamentals</h3>' + radarSVG(X.axes) + '</div></div>';
-    const overview = verdictHTML(X) + anNextHTML(X) + recs + anCountsHTML(X) + radars;
+    // the graphs, under the verdict: both profiles at full size, the mana curve and mana by turn
+    const curve = [0, 0, 0, 0, 0, 0, 0, 0]; for (const e of (X.inp && X.inp.deck) || []) if (!Engine.analyze(e.c).isLand) curve[Math.min(7, Math.floor(e.c.cmc || 0))] += e.qty;
+    const radars = '<div class="an-grid top an-radar an-graphs"><div class="an-card"><h3>Power vectors</h3>' + radarSVG(P.vectors) + '</div><div class="an-card"><h3>Fundamentals</h3>' + radarSVG(X.axes) + '</div>' +
+      '<div class="an-card"><h3>Mana curve</h3>' + curveSVG(curve) + '<p class="note">Nonland cards by mana value; average ' + X.avgMV.toFixed(2) + '.</p></div>' +
+      '<div class="an-card"><h3>Mana by turn</h3>' + manaLineSVG(s) + '<p class="note">Average mana available each turn in ' + s.games.toLocaleString() + ' simulated games (line) against one land a turn (dashed).</p></div></div>';
+    const overview = verdictHTML(X) + radars + anNextHTML(X) + recs + anCountsHTML(X);
     const adv = '<div class="an-adv"><button type="button" class="small" data-an="adv" aria-expanded="' + !!App.anAdv + '">' + (App.anAdv ? 'Hide detail' : 'Show detail: turn by turn, power, fundamentals, mana, synergy' + (stats ? ', deck stats' : '') + ', method') + '</button></div>';
     const nav = App.anAdv ? '<div class="subtabs" role="tablist" aria-label="Analysis detail">' + SUBS.map(([k, l]) => '<button type="button" role="tab" data-ansub="' + k + '" aria-selected="' + (k === sub) + '">' + l + '</button>').join('') + '</div>' : '';
     const body = !App.anAdv ? '' : {
@@ -1016,8 +1029,9 @@
     el.innerHTML = [
       ['Commander', R.commanders.map(c => esc(c.n)).join(' + ') + ' ' + pipsHTML(R.CI)],
       ['Cards', (R.commanders.length + R.deck.reduce((a, e) => a + e.qty, 0)) + fillBtnHTML() + ' <button type="button" class="small" data-blopen="1" title="Add and take out cards by role, mana value and type, with a live tracker">Edit in Builder</button>'],
+      ['Price', fmtP(s.total)],
+      (() => { const D = deckOwned(); return D ? ['To buy', '<button type="button" class="link" data-goto="buy">' + (D.n - D.have) + ' · ' + Engine.fmt(D.cost, D.cur) + '</button>'] : ['Buy list', '<button type="button" class="link" data-goto="buy">' + Builder.toBuy(R.commanders, R.deck, null, R.settings.budget.cur).n + ' cards ›</button>']; })(),
       ['Avg MV', s.avgMV.toFixed(2)],
-      ['Unpriced', s.unknown.length],
       ['Game Changers', s.gcs.length],
       ['Rules', '<button type="button" class="st ' + (fails ? 'fail' : 'pass') + ' stbtn" data-goto="' + (App.tab === 'valid' ? viewOf('cards') : 'valid') + '" title="' + (App.tab === 'valid' ? 'Back to the cards' : 'Show every rule') + '">' + (fails ? fails + ' failed' : 'All pass') + '</button>']
     ].map(([k, v]) => '<div class="kv"><span>' + k + '</span><b>' + v + '</b></div>').join('');
@@ -1137,7 +1151,7 @@
       '<ol class="mono" style="padding-left:22px;margin:14px 0 0;display:flex;flex-direction:column;gap:3px">' + R.log.map(l => '<li>' + esc(l) + '</li>').join('') + '</ol>';
   }
   function renderExport() {
-    $('view').innerHTML = '<div class="row"><label class="f" style="min-width:220px">Format<select id="exFmt"><option value="plain">Plain text (1 Card Name)</option><option value="arena">Moxfield / Archidekt (Commander + Deck sections)</option><option value="archidekt">Archidekt ([Commander{top}] tag)</option><option value="mtgo">MTGO .txt (commander in sideboard)</option><option value="csv">CSV</option><option value="added">Added cards only (buy list, 1 Card Name)</option></select></label><button type="button" id="exCopy">Copy to clipboard</button><button type="button" id="exSave">Save file</button><span class="note" id="exNote"></span></div><textarea id="exText" rows="18" style="margin-top:8px" spellcheck="false" readonly></textarea>';
+    $('view').innerHTML = '<div class="row"><label class="f" style="min-width:220px">Format<select id="exFmt"><option value="plain">Plain text (1 Card Name)</option><option value="arena">Moxfield / Archidekt (Commander + Deck sections)</option><option value="archidekt">Archidekt ([Commander{top}] tag)</option><option value="mtgo">MTGO .txt (commander in sideboard)</option><option value="csv">CSV</option><option value="added">Added cards only (since build or import, 1 Card Name)</option></select></label><button type="button" id="exCopy">Copy to clipboard</button><button type="button" id="exSave">Save file</button><span class="note" id="exNote"></span></div><textarea id="exText" rows="18" style="margin-top:8px" spellcheck="false" readonly></textarea>';
     const upd = () => {
       const f = $('exFmt').value, add = addedCards(), cur = App.R.settings.budget.cur;
       $('exText').value = f === 'added' ? buyList(add) : Engine.exportDeck(App.R, f);
@@ -1148,6 +1162,24 @@
     $('exCopy').addEventListener('click', () => copyText($('exText').value, $('exText'), $('exNote')));
     $('exSave').addEventListener('click', () => { const f = $('exFmt').value; const base = (App.R.commanders[0].fn || 'deck').replace(/[^\w-]+/g, '_'); saveFile(base + (f === 'csv' ? '.csv' : f === 'mtgo' ? '_mtgo.txt' : '_' + f + '.txt'), $('exText').value, $('exNote')); });
   }
+  // Deck › Buy list: what this deck needs that the collection doesn't have
+  function renderBuy() {
+    const R = App.R, cur = R.settings.budget.cur, set = ownSet(), B = Builder.toBuy(R.commanders, R.deck, set, cur);
+    const fmt = App.buyFmt || 'plain';
+    const head = '<div class="buy-top"><span class="kv"><span>' + (set ? 'Cards to buy' : 'Nonbasic cards') + '</span><b>' + B.n + '</b></span><span class="kv"><span>Cost</span><b>' + fmtP(B.total) + '</b></span>' +
+      (set ? '<span class="kv"><span>Already owned</span><b>' + (deckOwned() ? deckOwned().have : 0) + '</b></span>' : '') + (B.unpriced ? '<span class="note">' + B.unpriced + ' with no price</span>' : '') + '</div>';
+    const none = set ? '<p class="note">You own every nonbasic card in this deck. Nothing to buy.</p>' : '';
+    const tip = set ? '' : '<div class="msg">No collection saved, so every nonbasic card is listed. <button type="button" class="link" data-go="collection">Add your collection</button> to list only the cards you don\'t own.</div>';
+    const rows = B.list.map(x => '<tr><td class="n">' + x.qty + '</td><td class="nm">' + cardLink(x.c) + '</td><td class="note bt">' + esc(Engine.typeGroup(x.c)) + '</td><td class="n">' + (x.p == null ? '—' : fmtP(x.p * x.qty)) + '</td></tr>').join('');
+    const ctl = '<div class="row"><div class="seg" role="radiogroup" aria-label="Buy list format"><button type="button" data-buyfmt="plain" aria-pressed="' + (fmt === 'plain') + '">1 Card Name</button><button type="button" data-buyfmt="csv" aria-pressed="' + (fmt === 'csv') + '">CSV with prices</button></div>' +
+      '<button type="button" class="primary small" id="buyCopy">Copy</button><button type="button" class="small" id="buySave">Save file</button><span class="note" id="buyNote"></span></div>' +
+      '<textarea id="buyText" rows="5" spellcheck="false" readonly style="margin-top:8px">' + esc(Builder.buyText(B, fmt, cur)) + '</textarea>';
+    $('view').innerHTML = tip + head + (B.list.length ? ctl + '<div class="scroll" style="margin-top:12px"><table class="t buy-t"><thead><tr><th class="n">Qty</th><th>Card</th><th class="bt">Type</th><th class="n">Price</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td></td><td><b>Total</b></td><td class="bt"></td><td class="n"><b>' + fmtP(B.total) + '</b></td></tr></tfoot></table></div>' : none);
+    if (!B.list.length) return;
+    $('view').querySelectorAll('[data-buyfmt]').forEach(b => b.addEventListener('click', () => { App.buyFmt = b.dataset.buyfmt; renderBuy(); }));
+    $('buyCopy').addEventListener('click', () => copyText($('buyText').value, $('buyText'), $('buyNote')));
+    $('buySave').addEventListener('click', () => saveFile((R.commanders[0].fn || 'deck').replace(/[^\w-]+/g, '_') + '_buy' + (fmt === 'csv' ? '.csv' : '.txt'), $('buyText').value, $('buyNote')));
+  }
   function renderTests() {
     const T = App.tests;
     if (!T) { $('view').innerHTML = '<p>Runs the acceptance tests against the currently loaded data: 1-color, 5-color and Partner commanders chosen by EDHREC rank from the data, budget cap, infeasible budget, determinism, and Bracket 2 Game Changer count.</p><p class="note">Press Run acceptance tests.</p>'; return; }
@@ -1157,14 +1189,14 @@
   const PAGES = {
     start: ['Start', [['setup', 'Build a deck'], ['import', 'Import my deck'], ['find', 'Find a commander']]],
     collection: ['Collection', []],
-    builder: ['Builder', []],
-    deck: ['Deck', [['cards', 'Cards'], ['counts', 'Counts'], ['hand', 'Sample hand'], ['export', 'Export']]],
+    builder: ['Hand builder', []],
+    deck: ['Deck', [['cards', 'Cards'], ['buy', 'Buy list'], ['counts', 'Counts'], ['hand', 'Sample hand'], ['export', 'Export']]],
     analysis: ['Analysis', []],
     improve: ['Improve', [['changes', 'Suggested swaps'], ['cats', 'By category'], ['percard', 'By card'], ['upgrade', 'Budget upgrades'], ['combos', 'Combos']]],
     primer: ['Primer', []],
     more: ['More', []]
   };
-  const PAGE_OF = { setup: 'start', import: 'start', collection: 'collection', builder: 'builder', commanders: 'start', inspire: 'start', surprise: 'start', deck: 'deck', role: 'deck', counts: 'deck', hand: 'deck', export: 'deck', valid: 'deck', analysis: 'analysis', changes: 'improve', cats: 'improve', percard: 'improve', upgrade: 'improve', combos: 'improve', primer: 'primer', history: 'more', log: 'more', tests: 'more' };
+  const PAGE_OF = { setup: 'start', import: 'start', collection: 'collection', builder: 'builder', commanders: 'start', inspire: 'start', surprise: 'start', deck: 'deck', role: 'deck', buy: 'deck', counts: 'deck', hand: 'deck', export: 'deck', valid: 'deck', analysis: 'analysis', changes: 'improve', cats: 'improve', percard: 'improve', upgrade: 'improve', combos: 'improve', primer: 'primer', history: 'more', log: 'more', tests: 'more' };
   const FIND = [['commanders', 'Browse'], ['inspire', 'Quiz'], ['surprise', 'Random']];
   const subOf = v => v === 'role' || v === 'deck' || v === 'valid' ? 'cards' : FIND.some(f => f[0] === v) ? 'find' : v;
   const viewOf = sub => sub === 'cards' ? (App.groupBy === 'role' ? 'role' : 'deck') : sub === 'find' ? (App.findMode || 'commanders') : sub;
@@ -1177,13 +1209,14 @@
     if (v === 'analysis' && App.anSource !== 'paste' && App.R && App.R.stats) runAnalysis();
   }
   const VIEW_NOTE = {
-    setup: 'Add your collection if you like, then build a deck or import yours. Analysis checks it; Improve finds measured upgrades.',
+    setup: 'Add your collection, pick a commander, a deck style and a budget, then Generate. Analysis opens with the graphs; the Deck\'s Buy list shows the cards you don\'t own.',
     builder: 'Your collection by role, theme, type and colour. Pick a commander, then pick cards by category, mana value and type; the tracker counts the deck against real decks of your bracket as you go.',
     collection: 'Paste or load the cards you own. Every card you own gets a green dot, and you choose whether new decks and suggestions use only your cards.',
     import: 'Paste your current list. It is kept exactly as pasted and opens on Analysis; Improve then measures swaps, from all cards or only your collection.',
     commanders: 'Every legal commander in the card data, by colour, theme and popularity.', inspire: 'Answer a few questions; every legal commander is ranked against your answers, with the reasons it fits.', surprise: 'Random commanders from the card data. Filter the draw, reroll any one, and Build the one you like.',
     deck: 'Tap a card for its text and its actions: lock, swap or remove.', role: 'Grouped by the role slot each card fills. Tap a card for its actions.', valid: 'Every deck-building rule and whether this list passes it.',
     counts: 'How many cards the deck has for each job (lands, ramp, draw, removal, wipes and more) next to what real decks of the same bracket run.',
+    buy: 'The cards in this deck that are not in your collection, most expensive first. Copy them for a store\'s mass entry (TCGplayer, Card Kingdom) or save a CSV.',
     hand: 'Draw opening hands from this list, mulligan and draw on.', export: 'Copy or download the list for Moxfield, Archidekt, MTGO or plain text.',
     analysis: 'How good the deck is: power, speed and mana from simulated games, its main problems, and its role counts against real decks.',
     changes: 'Cuts and adds for the deck, each measured with simulated games. Accept the ones you want.', cats: 'Pick a category (Ramp, Card draw, Removal…). Cards to add for it, each paired with a cut that keeps every other category in its typical range, the set measured together.', percard: 'Each card in the list with up to three better cards at different prices, each measured as a swap. You choose.', upgrade: 'Set an amount to spend. The best set of swaps that fits it, each add Commander-legal and in your colours, measured with simulated games.', combos: 'Commander Spellbook combos in this deck, one card away, and a search across every combo in the data.',
@@ -1198,20 +1231,7 @@
     let nav = views.length ? '<div class="subtabs" role="tablist" aria-label="' + esc(title) + ' views">' + views.map(([k, l]) => pill(k, l, sub)).join('') + '</div>' : '';
     if (sub === 'find') nav += '<div class="seg pgseg" role="group" aria-label="Find a commander">' + FIND.map(([k, l]) => opt(k, l, v)).join('') + '</div>';
     if (sub === 'cards' && v !== 'valid') nav += '<div class="seg pgseg" role="group" aria-label="Group cards by">' + [['deck', 'By type'], ['role', 'By role']].map(([k, l]) => opt(k, l, v)).join('') + '</div>';
-    return '<h2>' + esc(title) + '</h2><p class="note">' + (VIEW_NOTE[v] || '') + '</p>' + (page === 'start' ? stepsHTML() : '') + (nav ? '<div class="pgnav">' + nav + '</div>' : '') + (page === 'improve' && App.bulk ? ownBarHTML() : '');
-  }
-  // Start: the four steps as tiles, each with where it stands and a link to its page
-  function stepsHTML() {
-    const o = ownedCards(), n = o ? o.set.size : 0, R = App.R && App.R.stats ? App.R : null, q = R ? quickStats() : null;
-    const X = App.AN && App.AN.sim && !App.AN.error && !App.AN.compare ? App.AN : null, worthN = X && X.impactDone ? X.impact.filter(worth).length : null;
-    const ML = { off: 'marked', prefer: 'preferred in builds', only: 'only these used' };
-    const S = [
-      ['collection', 'Collection', n ? n.toLocaleString() + ' cards · ' + ML[App.S.owned.mode || 'off'] : 'Optional. Mark the cards you own, or build only from them.', n ? 'Edit ›' : 'Add ›', n ? 'done' : ''],
-      [R ? 'deck' : 'setup', 'Deck', R ? R.commanders.map(c => esc(c.n)).join(' + ') + ' · ' + Engine.fmt(R.stats.total, R.settings.budget.cur) : 'Build one below, or import your list.', R ? 'View ›' : '', R ? 'done' : 'next'],
-      ['analysis', 'Analysis', q ? 'Power ' + q.pl.toFixed(1) + ' · plays like B' + q.minB + ' · wins T' + q.win : 'How good the deck is, after you have one.', R ? 'Open ›' : '', !R ? 'off' : X ? 'done' : 'next'],
-      ['changes', 'Improve', worthN != null ? worthN + ' measured swap' + (worthN === 1 ? '' : 's') + ' worth making' : 'Measured swaps, budget upgrades and combos' + (ownOnly() && n ? ', from your cards' : '') + '.', R ? 'Open ›' : '', !R ? 'off' : X ? 'next' : '']
-    ];
-    return '<nav class="steps" aria-label="Steps">' + S.map(([g, l, sub, act, cls], i) => '<button type="button" class="step ' + cls + '" data-go="' + g + '"' + (!R && i > 1 ? ' disabled' : '') + '><span class="sh"><span class="sn">' + (cls === 'done' ? '✓' : i + 1) + '</span>' + l + '</span><span class="ss">' + sub + '</span>' + (act ? '<span class="sg">' + act + '</span>' : '') + '</button>').join('') + '</nav>';
+    return '<h2>' + esc(title) + '</h2><p class="note">' + (VIEW_NOTE[v] || '') + '</p>' + (nav ? '<div class="pgnav">' + nav + '</div>' : '') + (page === 'improve' && App.bulk ? ownBarHTML() : '');
   }
   function renderView() {
     const page = PAGE_OF[App.tab] || 'start';
@@ -1221,7 +1241,7 @@
     document.body.dataset.page = page; document.body.dataset.view = App.tab;
     document.querySelectorAll('.tabs button[data-page]').forEach(b => b.setAttribute('aria-selected', b.dataset.page === page));
     document.querySelectorAll('.tabs button[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === App.tab));
-    $('moreBtn').classList.toggle('on', page === 'more');
+    $('moreBtn').classList.toggle('on', page === 'more' || page === 'builder' || page === 'primer');
     const setup = App.tab === 'setup';
     $('setupView').classList.toggle('hidden', !setup); $('view').classList.toggle('hidden', setup);
     $('summary').classList.toggle('hidden', !(App.tab === 'deck' || App.tab === 'role' || App.tab === 'valid') || !App.R || !App.R.stats);
@@ -1252,6 +1272,7 @@
       case 'counts': renderCounts(); break;
       case 'log': renderLog(); break;
       case 'export': renderExport(); break;
+      case 'buy': renderBuy(); break;
     }
   }
   /* ---------- history: last 25 decks and revisions (IndexedDB). An entry stores settings, locks/bans and the edit
@@ -2463,7 +2484,7 @@
   }
 
   /* ---------- keyboard shortcuts ---------- */
-  const KEYS_HELP = 'Keys: 1–7 open Start, Collection, Builder, Deck, Analysis, Improve and Primer · G generate · / search · U or Ctrl+Z undo the last edit · Esc closes popups · ? shows this.';
+  const KEYS_HELP = 'Keys: 1–5 open Start, Collection, Deck, Analysis and Improve · G generate · / search · U or Ctrl+Z undo the last edit · Esc closes popups · ? shows this.';
 
   function wire() {
     document.querySelector('.settings').addEventListener('input', onFormChange);

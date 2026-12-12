@@ -24,16 +24,16 @@ No account, server or install. Nothing you enter leaves your browser. The only o
 
 ## How to use
 
-Open the [deck generator](https://broken-stuff.github.io/edh-generator/). Card data loads the first time (a few seconds) and stays in your browser. The **Start** page shows four step tiles, each with its status and a link to its page. Work through them in order:
+Open the [deck generator](https://broken-stuff.github.io/edh-generator/). Card data loads the first time (a few seconds) and stays in your browser. The **Start** page has four numbered tiles: your collection, the commander, the deck style and the budget. Fill them, press **Generate deck**, and Analysis opens with the graphs.
 
-1. **Collection** (optional). Paste your cards (`1 Card Name` or just the name) or load a CSV export with a Name column (ManaBox, Moxfield, Archidekt, Deckbox). Then pick a mode:
-   - **Mark:** owned cards get a green dot. Builds and suggestions use all cards.
-   - **Prefer:** new decks favour your cards.
+1. **Collection** (optional). Paste your cards (`1 Card Name` or just the name) or load a CSV export with a Name column (ManaBox, Moxfield, Archidekt, Deckbox), on Start or on the Collection page. Then pick a mode:
+   - **Any cards** (Mark): owned cards get a green dot. Builds and suggestions use all cards.
+   - **Prefer mine:** new decks favour your cards.
    - **Only mine:** new decks and all suggestions use only your cards (basic lands always allowed).
 2. **Deck.** On Start, either:
-   - **Build a deck:** fill the tiles (Commander, Power, Budget, Collection, Game plan and themes) and press **Generate deck** (`G`). **Find a commander** helps you pick one (Browse, Quiz, Random).
+   - **Build a deck:** fill the tiles (Collection, Commander, Deck style: power and game plan, Budget) and press **Generate deck** (`G`). **Find a commander** helps you pick one (Browse, Quiz, Random).
    - **Import my deck:** paste a list (Moxfield, Archidekt, MTGO, CSV or `1 Name`). It is kept exactly as pasted. If it is under 100 cards, **Fill to 100** (on Analysis and in the Deck summary) keeps every card and adds the rest from your Start settings.
-   - Or build it yourself on **Builder**: pick a commander, then pick cards from your collection by role, theme, mana value and type, with a live tracker against real decks of your bracket. **Analyze this deck** sends it to Analysis.
+   - Or build it yourself on **Hand builder** (under More): pick a commander, then pick cards from your collection by role, theme, mana value and type, with a live tracker against real decks of your bracket. **Analyze this deck** sends it to Analysis.
 3. **Analysis.** Power level, bracket, win turn, problems, and role counts against real decks of your bracket.
 4. **Improve.** Measured changes, from **All cards** or **My collection**:
    - **Suggested swaps:** cuts and adds scored with simulated games; accept or deny each. **Deep search** looks wider.
@@ -64,7 +64,7 @@ Each card is weighed on:
 
 Analysis, Improve and deep search on a mechanics-only deck use the same quality model in place of EDHREC rank. Standard builds are unchanged.
 
-**Format: Pauper Commander** (on Start in the Commander tile, and at the top of Builder) switches the whole generator to [Pauper Commander (PDH)](https://pdhhomebase.com/rules/) legality:
+**Format: Pauper Commander** (on Start under More options, and at the top of Hand builder) switches the whole generator to [Pauper Commander (PDH)](https://pdhhomebase.com/rules/) legality:
 - the 99 must have been printed at common, and the commander must be a creature, Vehicle or Spacecraft printed at uncommon (it need not be legendary); an uncommon Background can partner a "Choose a Background" commander. Printings count on paper and MTGO, not Arena, as the PDH rules say.
 - Mystic Remora and Rhystic Study are banned, as are cards Scryfall marks banned in `paupercommander` and cards banned in Commander (that list holds the ante, Conspiracy and removed cards PDH also bans).
 - the commander list, generation, Builder, suggested swaps, deep search, By category, By card, Budget upgrades and combo adds offer only legal cards. **Rules** on Deck checks the format.
@@ -73,13 +73,11 @@ Analysis, Improve and deep search on a mechanics-only deck use the same quality 
 
 Rarities come from `data/rarity.json` (every paper and MTGO printing, from Scryfall's Default Cards). Without it, a Default Cards file loaded under Card data works the same way; an Oracle Cards file alone has one printing per card, so the Start page says some legal cards will be missing. Brackets, power level and win turn are still measured against Commander decks (40 life).
 
-The pages are in the left menu (a bar at the bottom on phones) and follow the order you use them in: **Start**, **Collection**, **Builder**, **Deck**, **Analysis**, **Improve** and **Primer** (under More on phones). **More** holds History, Build log and Tests. Pages with more than one view have a row of tabs under the title. The KPI tiles (power, bracket, win turn, price) show on Analysis; the other deck pages show the same numbers in one line.
+The pages are in the left menu (a bar at the bottom on phones) and follow the order you use them in: **Start**, **Collection**, **Deck**, **Analysis** and **Improve**. **More** holds Hand builder, Primer, History, Build log and Tests. Pages with more than one view have a row of tabs under the title. The KPI tiles (power, bracket, win turn, price) show on Analysis; the other deck pages show the same numbers in one line.
 
 ### Start
 
-Four step tiles at the top show where you are: **Collection**, **Deck**, **Analysis** and **Improve**, each with its status (cards in the collection, the deck's commander and price, its power and win turn, the measured swaps worth making) and a link to its page.
-
-- **Build a deck:** tiles for the commander (and partner), power (Commander Bracket), budget and your collection (mark, prefer or only), then game plan and themes; creature types, deck type and card choice are folded under the plan. **More settings** holds include and exclude lists, price settings and save, load and share. **Save, load, share** saves settings as a JSON file, loads one back, or gives a share token: add it to the page address as `#token` and anyone who opens that link gets the same settings.
+- **Build a deck:** four numbered tiles. **1 Your collection:** paste or load it right there; once saved, choose Any cards, Prefer mine or Only mine. **2 Commander** (and partner). **3 Deck style:** power (Commander Bracket) and game plan, with themes folded under it. **4 Budget:** $25 to $500 or no limit, with a custom total and per-card cap folded under it. A tile's number turns green once it is filled. **More options** holds the format (Commander or Pauper Commander), creature types, deck type and card choice, include and exclude lists, price settings and save, load and share. **Save, load, share** saves settings as a JSON file, loads one back, or gives a share token: add it to the page address as `#token` and anyone who opens that link gets the same settings.
 - **Import my deck:** paste your current list (Moxfield, Archidekt, MTGO, CSV or plain `1 Name`; set codes, collector numbers, `*F*`/`*E*`, Archidekt `[Category]` and `^Tag^`, and Moxfield `#tags` are ignored; Archidekt maybeboard and sideboard cards are left out). The commander is read from a `Commander` or `// COMMANDER` header, a `[Commander]`, `#!Commander` or `*CMDR*` tag, or a `SB:` line. Without one, the importer looks where exports put it: the last block after a blank line, the sideboard, a first block of its own, or the first or last card of a 100-card list; it says where it found it, and if it finds none it lists the legendary cards to pick from. Double-faced and split cards match by either face or with `/`, `//` or `///`; Universes Beyond flavour names (such as Secret Lair printings) match their Oracle card through `data/aliases.json`. The deck is kept exactly as pasted: nothing is added, removed or swapped, and budget, bracket and include/exclude settings are not applied. Analysis opens first, with the deck's problems and role counts; Improve measures cuts and adds. Rule problems, such as a deck that isn't 100 cards, show under **Rules** on Deck. A deck under 100 cards gets **Fill to 100** (on Analysis, next to the card count, and in the Deck summary): it keeps every card you have, locked, and adds the missing ones from your Start settings (bracket, game plan, themes, collection mode and per-card cap; the total budget cap is not applied, since the kept cards may already be over it). Deck, Swap, Combos, Primer and Export work on the imported list too.
 - **Find a commander**, three ways. Each sends a pick to Build a deck with **Build**.
   - **Browse:** every legal commander. Filter by name, text, colour or theme.
@@ -97,9 +95,11 @@ Paste the cards you own (one per line, `1 Card Name` or just the name, or a CSV 
 - **Prefer cards I own:** new decks favour your cards (the Owned bonus weight).
 - **Only cards I own:** new decks and every suggestion on Analysis and Improve (suggested swaps, deep search, By card, Budget upgrades, combos one card away) use only your cards. Basic lands are always allowed.
 
-With a deck loaded the page shows how many of its nonbasic cards you own and what the rest cost, with **Copy the cards to get** for a store's mass entry. The list is kept in your browser with your settings.
+With a deck loaded the page shows how many of its nonbasic cards you own and what the rest cost, with **Buy list** and **Copy the cards to get** for a store's mass entry. The list is kept in your browser with your settings.
 
-### Builder
+### Hand builder
+
+Under **More** (it was the Builder page).
 
 Build a deck by hand from your collection.
 
@@ -116,16 +116,17 @@ Build a deck by hand from your collection.
 - **Cards:** the list, grouped by type or by role (ramp, draw, removal and so on). Tap a card for its text, price, roles, why it is in the deck, and its actions: **Lock** keeps it on rebuild, **Swap** shows the five best alternatives, **Remove** takes it out. **Rebuild around locks** rebuilds while keeping locked cards (if they can't fit the budget, the current deck stays). **Undo** reverts your last edit. **Rules** in the summary opens the legality and budget checks.
 - **Counts:** how many cards the deck has for each job (lands, ramp, card draw, spot removal, counterspells, board wipes, protection, tutors, recursion, win conditions), next to the typical range for real decks: the middle half (25th to 75th percentile) of the Archidekt decklists in `data/reference/` for the chosen bracket, counted with the generator's own role tags. Each row says Low, Typical or High and lists its cards. Works on generated and imported lists; counterspell ranges use blue decks only. `node tools/ref-roles.js` recomputes the ranges.
 - **Sample hand:** draw 7, take London mulligans, draw more.
+- **Buy list:** the commander and nonbasic cards that are not in your collection (every nonbasic card if no collection is saved), most expensive first, with the count, cost and total. Copy or save it as `1 Card Name` lines (TCGplayer, Card Kingdom mass entry) or as CSV with prices. The Deck summary's **To buy** and the Analysis next step link to it.
 - **Export:** copy or download the list. **Added cards only** lists the cards added since the deck was generated or imported (combo adds, upgrades, accepted swaps) as `1 Card Name` lines for a store's mass entry (TCGplayer, Card Kingdom).
 
 ### Analysis
 
 Scores the current deck, generated or imported, or compares it with another list. In order, on one page:
 - **The short version:** power level, win turn and the bracket it plays like, with the cards that set the bracket (Game Changers, two-card combos, mass land denial, extra turns) named, and the one problem to fix first. A list that is not 100 cards says so here, with **Fill to 100**. After an import, the import summary (cards kept, rejected, sideboard left out) stays here too.
+- **Graphs:** the power vector and fundamentals radars, the mana curve of nonland cards and the average mana available by turn from the simulated games.
 - **Next: Improve**, with the number of candidate swaps, where they come from (all cards or your collection) and how much of the deck you own.
 - **Problems**, high and medium first; low and info notes are folded away.
 - **Counts against real decks**, the same table as Deck › Counts.
-- The power vector and fundamentals radar charts.
 
 **Compare** scores another pasted list against the deck.
 
@@ -154,7 +155,7 @@ A play guide built from the deck's own numbers: table talk for the pre-game conv
 ### Anywhere in the generator
 
 - **Hover or tap a card name** for its cost, text, price, roles, whether you own it and why it is in the deck. On a computer it opens beside the name; on a phone it slides up from the bottom. With card images on, the picture sits left of the text.
-- **Keys:** `1`–`7` open Start, Collection, Builder, Deck, Analysis, Improve and Primer, `G` generates, `/` jumps to search, `U` or `Ctrl/Cmd+Z` undoes, `Esc` closes popups, `?` lists the keys.
+- **Keys:** `1`–`5` open Start, Collection, Deck, Analysis and Improve, `G` generates, `/` jumps to search, `U` or `Ctrl/Cmd+Z` undoes, `Esc` closes popups, `?` lists the keys.
 - **Clear** (top right) starts over. History, card data and appearance are kept.
 
 ## Card explorer
