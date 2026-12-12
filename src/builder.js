@@ -94,6 +94,20 @@ const Builder = (function () {
   // "Commander" and "Deck" sections, which the importer reads
   const exportList = (cmds, entries) => E.exportDeck({ commanders: cmds, deck: entries }, 'arena');
 
-  return { ROLE_CATS, themeTag, cmdThemes, cardCats, pool, commanders, breakdown, tally, basicsFor, exportList };
+  // buy list: the commanders and nonbasic cards of a deck that are not in the owned set (every one with no set),
+  // most expensive first; total and unpriced count in the given currency
+  function toBuy(cmds, entries, owned, cur) {
+    const all = cmds.map(c => ({ c, qty: 1 })).concat(entries).filter(e => !E.isBasic(e.c) && !(owned && owned.has(e.c.n)));
+    const m = new Map(); for (const e of all) { const x = m.get(e.c.n); if (x) x.qty += e.qty; else m.set(e.c.n, { c: e.c, qty: e.qty, p: e.c.p ? e.c.p[cur] : null }); }
+    const list = [...m.values()].sort((a, b) => (b.p || 0) - (a.p || 0) || (a.c.n < b.c.n ? -1 : 1));
+    return { list, n: list.reduce((s, x) => s + x.qty, 0), total: list.reduce((s, x) => s + (x.p || 0) * x.qty, 0), unpriced: list.filter(x => x.p == null).length };
+  }
+  // "1 Card Name" lines (TCGplayer, Card Kingdom mass entry) or CSV with prices
+  // front: the front face only ("Fire" for "Fire // Ice"), for stores that don't take both faces
+  const buyText = (B, fmt, cur, front) => { const nm = c => front ? c.n.split(' // ')[0] : c.n; return fmt === 'csv'
+    ? 'Quantity,Name,Price (' + cur + ')\n' + B.list.map(x => x.qty + ',"' + nm(x.c).replace(/"/g, '""') + '",' + (x.p == null ? '' : (x.p * x.qty).toFixed(2))).join('\n')
+    : B.list.map(x => x.qty + ' ' + nm(x.c)).join('\n'); };
+
+  return { ROLE_CATS, themeTag, cmdThemes, cardCats, pool, commanders, breakdown, tally, basicsFor, exportList, toBuy, buyText };
 })();
 if (typeof module !== 'undefined') module.exports = Builder;
