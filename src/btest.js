@@ -37,3 +37,6 @@ assert(K.cmds.length === 1 && K.cmds[0] === cmd && K.main.reduce((s, x) => s + x
   assert(!P2.error && B.buyText(BL, 'plain', 'usd').split('\n').length === BL.list.length, 'buy list: one "N Name" line per card');
   assert(B.buyText(BL, 'csv', 'usd').split('\n').length === BL.list.length + 1, 'buy list: CSV has a header and one row per card');
 }
+
+{ const dfc = { c: { n: 'Synth Front // Synth Back', p: { usd: 1 } }, qty: 1, p: 1 }, BL = { list: [dfc] };
+  assert(B.buyText(BL, 'plain', 'usd', true) === '1 Synth Front' && B.buyText(BL, 'plain', 'usd') === '1 Synth Front // Synth Back', 'buy list: front-face names on request'); }

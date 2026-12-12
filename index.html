@@ -586,6 +586,8 @@ ul.dl{margin:4px 0;padding-left:18px;columns:2;column-gap:20px}
 .buy-top .kv b{font-size:calc(18px*var(--fz))}
 .an-radar svg .rlow,.an-radar svg .rlow .rs{fill:var(--bad)}
 .buy-t{margin-bottom:6px}
+#moreHint.on{color:var(--accent);font-weight:600}
+:root:not([data-accent]) #moreHint.on{color:var(--focus)}
 .an-graphs{margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:760px){.an-graphs{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.buy-t .bt{display:none}}
@@ -4549,9 +4551,10 @@ const Builder = (function () {
     return { list, n: list.reduce((s, x) => s + x.qty, 0), total: list.reduce((s, x) => s + (x.p || 0) * x.qty, 0), unpriced: list.filter(x => x.p == null).length };
   }
   // "1 Card Name" lines (TCGplayer, Card Kingdom mass entry) or CSV with prices
-  const buyText = (B, fmt, cur) => fmt === 'csv'
-    ? 'Quantity,Name,Price (' + cur + ')\n' + B.list.map(x => x.qty + ',"' + x.c.n.replace(/"/g, '""') + '",' + (x.p == null ? '' : (x.p * x.qty).toFixed(2))).join('\n')
-    : B.list.map(x => x.qty + ' ' + x.c.n).join('\n');
+  // front: the front face only ("Fire" for "Fire // Ice"), for stores that don't take both faces
+  const buyText = (B, fmt, cur, front) => { const nm = c => front ? c.n.split(' // ')[0] : c.n; return fmt === 'csv'
+    ? 'Quantity,Name,Price (' + cur + ')\n' + B.list.map(x => x.qty + ',"' + nm(x.c).replace(/"/g, '""') + '",' + (x.p == null ? '' : (x.p * x.qty).toFixed(2))).join('\n')
+    : B.list.map(x => x.qty + ' ' + nm(x.c)).join('\n'); };
 
   return { ROLE_CATS, themeTag, cmdThemes, cardCats, pool, commanders, breakdown, tally, basicsFor, exportList, toBuy, buyText };
 })();
@@ -4663,14 +4666,14 @@ if (typeof module !== 'undefined') module.exports = Builder;
       const tag = man ? [man.format, man.timestamp, man.variants, man.tables.bytes].concat(man.shards.map(x => x.bytes)).join('|') : null;
       let data = stored && stored.format === SB_FORMAT && (!man || stored.tag === tag) ? stored : null;
       if (!data && man) {
-        setStatus('Loading Commander Spellbook combos (' + man.variants.toLocaleString() + ')…');
+        setStatus('Loading the combo list (' + man.variants.toLocaleString() + ' known combos from Commander Spellbook)…');
         const get = async f => { const r = await fetch('data/spellbook/' + f, { cache: 'no-cache' }); if (!r.ok) throw new Error(f + ': HTTP ' + r.status); return r.json(); };
         const [tables, ...shards] = await Promise.all([get(man.tables.file)].concat(man.shards.map(x => get(x.file))));
         const rows = [].concat(...shards.map(x => x.rows));
         if (rows.length !== man.variants) throw new Error('expected ' + man.variants + ' combos, files hold ' + rows.length);
         data = { format: SB_FORMAT, tag, tables, rows, meta: { source: 'Commander Spellbook', timestamp: man.timestamp, version: man.version, count: man.variants } };
         IDB.put('combos', data);
-        setStatus('Loaded ' + rows.length.toLocaleString() + ' Commander Spellbook combos.');
+        setStatus('Combo list ready: ' + rows.length.toLocaleString() + ' known card combos (Commander Spellbook), used to find combos in your deck.');
       }
       App.sbData = data; buildComboProvider();
     } catch (e) { App.bulkCombos = null; setStatus('Combo data not loaded: ' + e.message + '. Decks still build; combo checks are off.'); }
@@ -4823,6 +4826,13 @@ if (typeof module !== 'undefined') module.exports = Builder;
     if ($('capDet') && ((bv && !['25', '50', '100', '250', '500'].includes(bv)) || (S.budget && S.budget.perCard != null && S.budget.perCard !== ''))) $('capDet').open = true;
     { const nT = [...tags].filter(t => Engine.TAGS[t]).length; if ($('themeHint')) $('themeHint').textContent = nT ? '(' + nT + ' picked)' : '(optional)'; }
     if ($('fmtHint')) $('fmtHint').textContent = S.format === 'pdh' ? 'Pauper Commander' : '';
+    if ($('moreHint')) { // settings folded under More options that change the build, so they are never silently on
+      const lines = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean).length, other = tagList(S).filter(t => !Engine.TAGS[t.toLowerCase()]);
+      const on = [S.format === 'pdh' && 'Pauper Commander', other.length && other.length + ' creature type' + (other.length === 1 ? '' : 's') + '/tag' + (other.length === 1 ? '' : 's'), S.archetype && 'deck type ' + S.archetype, S.mode === 'mech' && 'mechanics only',
+        lines(S.include) && lines(S.include) + ' included', lines(S.exclude) && lines(S.exclude) + ' excluded'].filter(Boolean);
+      $('moreHint').textContent = on.length ? 'On: ' + on.join(', ') : 'format, include/exclude, prices, sharing';
+      $('moreHint').classList.toggle('on', !!on.length);
+    }
     if ($('tCmd')) $('tCmd').querySelector('.sn').classList.toggle('done', !!(S.commanders && (S.commanders[0] || '').trim()));
   }
   function wireQuick() {
@@ -4849,7 +4859,7 @@ if (typeof module !== 'undefined') module.exports = Builder;
     setPath(App.S, el.dataset.k, readEl(el));
     if (el.id === 'bracket') { App.S.bl = Engine.bracketDefaults(App.S.bracket); writeForm(App.S); }
     if (el.id === 'variance') $('varOut').textContent = (+App.S.variance).toFixed(2);
-    if (el.id === 'bTotal' || el.id === 'bCur') syncQuick(App.S);
+    if (['bTotal', 'bPer', 'bCur', 'incl', 'excl', 'tags', 'archetype', 'mode'].includes(el.id)) syncQuick(App.S);
     persistSettings();
   }
   let persistT = 0;
@@ -5381,9 +5391,10 @@ if (typeof module !== 'undefined') module.exports = Builder;
   // on Analysis (no cards) high and medium problems are listed and the rest folded away
   function findingsHTML(X, cards) {
     const sevLabel = { high: 'High', med: 'Medium', low: 'Low', info: 'Info' };
-    const li = r => '<li><span class="chip sev-' + r.sev + '">' + sevLabel[r.sev] + '</span> ' + esc(cards ? r.text : (r.text.replace(/\s*[^.]*:$/, '') || r.text)) +
+    const li = r => { const pl = cards ? r.text : plainRec(r, X), tech = r.text.replace(/\s*[^.]*:$/, '') || r.text; return '<li><span class="chip sev-' + r.sev + '">' + sevLabel[r.sev] + '</span> ' + esc(cards ? r.text : pl === r.text ? tech : pl) +
+      (!cards && pl !== r.text ? '<div class="note">' + esc(tech) + '</div>' : '') + (!cards && (r.sev === 'high' || r.sev === 'med') && App.anSource !== 'paste' ? ' <button type="button" class="link" data-go="' + (/^[WUBRGC] mana:|^Lands|^Average MV/.test(r.text) ? 'changes' : 'cats') + '">Fix ›</button>' : '') +
       (!cards ? '' : r.cards.length ? '<div class="recc">' + r.cards.map(c => '<span class="chip">' + (c.uri ? '<a href="' + esc(c.uri) + '" target="_blank" rel="noopener">' + esc(c.n) + '</a>' : esc(c.n)) + (c.price != null ? ' · ' + fmtP(c.price) : '') + (c.rank ? ' · #' + c.rank : '') + '</span>').join('') + '</div>' : '') +
-      (r.combos && cards ? '<div class="recc">' + r.combos.map(v => '<span class="chip">+ ' + esc(v.missing.join(', ')) + ' → ' + esc(v.cards.join(' + ')) + (v.produces.length ? ' (' + esc(v.produces[0]) + ')' : '') + '</span>').join('') + '</div>' : '') + '</li>';
+      (r.combos && cards ? '<div class="recc">' + r.combos.map(v => '<span class="chip">+ ' + esc(v.missing.join(', ')) + ' → ' + esc(v.cards.join(' + ')) + (v.produces.length ? ' (' + esc(v.produces[0]) + ')' : '') + '</span>').join('') + '</div>' : '') + '</li>'; };
     const list = rankedRecs(X);
     if (!list.length) return '<div class="an-card wide"' + (cards ? '' : ' id="anProblems"') + '><h3>' + (cards ? 'Candidate cards by problem' : 'Problems') + '</h3><p class="note">No gaps against the benchmarks.</p></div>';
     if (cards) return '<div class="an-card wide"><h3>Candidate cards by problem</h3><ol class="recs">' + list.map(li).join('') + '</ol></div>';
@@ -5401,8 +5412,10 @@ if (typeof module !== 'undefined') module.exports = Builder;
     if (X.error) { $('view').innerHTML = '<div class="msg err">' + esc(X.error) + '</div>'; return; }
     if (X.held) { X.held = false; setTimeout(() => scoreSwaps(X), 0); }
     const who = X.label + ': ' + X.cmds.map(c => esc(c.n)).join(' + ') + ' · power ' + X.power.pl.toFixed(1) + ' · fundamentals ' + X.overall + '/100';
-    $('view').innerHTML = '<p class="note">' + who + '. Each change is scored alone against the current list. Accept applies it; Deny hides that card.</p>' +
-      deepBarHTML(X) + '<div class="an-card wide"><h3>Recommended changes</h3><div id="anSwaps">' + swapsHTML(X) + '</div></div>' + (X.recs.length ? '<details class="an-more"><summary class="note">More candidate cards for each problem (' + X.recs.length + ')</summary>' + findingsHTML(X, true) + '</details>' : '');
+    const D = App.DEEP, deepOn = !!(D && (D.busy || D.res));
+    $('view').innerHTML = '<p class="note">' + who + '.</p>' +
+      '<div class="an-card wide"><h3>Recommended changes</h3><p class="note">Start here. Each swap was tested in simulated games against the current list; Accept makes it, Deny hides it.</p><div id="anSwaps">' + swapsHTML(X) + '</div></div>' +
+      '<details class="an-more"' + (deepOn ? ' open' : '') + '><summary class="note">Look further: deep search (30 s to 1 min) for swaps that work together</summary>' + deepBarHTML(X) + '</details>' + (X.recs.length ? '<details class="an-more"><summary class="note">More candidate cards for each problem (' + X.recs.length + ')</summary>' + findingsHTML(X, true) + '</details>' : '');
   }
   /* ---------- By card (Improve): up to three better cards for each card, one per price band, each measured as a swap ---------- */
   async function perCardRun() {
@@ -5715,18 +5728,21 @@ if (typeof module !== 'undefined') module.exports = Builder;
     const rc = Analysis.roleCounts(R.deck), blue = (R.CI || '').includes('U');
     const BN = { 0: 'All', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' };
     const seg = '<span class="row" style="gap:8px;align-items:center"><span class="note">Compare with</span><div class="seg" role="group" aria-label="Compare with bracket" id="cntB">' + Object.keys(BN).map(k => '<button type="button" data-cb="' + k + '" aria-pressed="' + (+k === b) + '" title="' + (k === '0' ? 'All brackets' : 'Bracket ' + k) + '">' + (k === '0' ? 'All' : 'B' + k) + '</button>').join('') + '</div></span>';
-    let low = 0, high = 0;
+    let low = 0, high = 0; const lowL = [], highL = [];
     const rows = Analysis.COUNT_CATS.map(([k, label]) => {
       const x = rc[k], [p25, med, p75] = ref[k], na = k === 'counters' && !blue;
       const st = na ? ['na', 'No blue'] : x.n < p25 ? ['fail', 'Low'] : x.n > p75 ? ['warn', 'High'] : ['pass', 'Typical'];
-      if (st[1] === 'Low') low++; if (st[1] === 'High') high++;
+      const most = fmtR(p25) + '–' + fmtR(p75);
+      if (st[1] === 'Low') { low++; lowL.push(esc(label) + ' ' + x.n + ' (most run ' + most + ')'); } if (st[1] === 'High') { high++; highL.push(esc(label) + ' ' + x.n + ' (most run ' + most + ')'); }
+      const say = na ? '' : st[1] === 'Low' ? 'fewer than most decks' : st[1] === 'High' ? 'more than most decks' : '';
       const max = Math.max(x.n, p75 * 1.5, 4), pc = v => (Math.min(v, max) / max * 100).toFixed(1) + '%';
       const bar = na ? '' : '<span class="cband" aria-hidden="true"><i style="left:' + pc(p25) + ';width:calc(' + pc(p75) + ' - ' + pc(p25) + ')"></i><b style="left:' + pc(x.n) + '"></b></span>';
       const list = x.cards.length ? '<details class="ccards"><summary>' + x.cards.length + ' card' + (x.cards.length === 1 ? '' : 's') + '</summary>' + x.cards.slice().sort((a, c) => a.cmc - c.cmc || (a.n < c.n ? -1 : 1)).map(c => cardLink(c)).join(', ') + '</details>' : '<span class="note">none</span>';
-      return '<tr><td class="m-2"><b>' + esc(label) + '</b></td><td class="n m-3 num"><b>' + x.n + '</b></td><td class="n num" data-l="Typical">' + (na ? '—' : fmtR(p25) + '–' + fmtR(p75)) + '</td><td class="n num" data-l="Median">' + (na ? '—' : fmtR(med)) + '</td><td class="m-full">' + bar + '</td><td class="m-1"><span class="st ' + st[0] + '">' + st[1] + '</span></td><td class="m-full2">' + list + '</td></tr>';
+      return '<tr><td class="m-2"><b>' + esc(label) + '</b></td><td class="n m-3 num"><b>' + x.n + '</b></td><td class="n num" data-l="Typical">' + (na ? '—' : fmtR(p25) + '–' + fmtR(p75)) + '</td><td class="n num" data-l="Median">' + (na ? '—' : fmtR(med)) + '</td><td class="m-full">' + bar + '</td><td class="m-1"><span class="st ' + st[0] + '">' + st[1] + '</span>' + (say ? '<div class="note cs-say">' + say + '</div>' : '') + '</td><td class="m-full2">' + list + '</td></tr>';
     }).join('');
     const sum = low || high ? (low ? low + ' below' : '') + (low && high ? ', ' : '') + (high ? high + ' above' : '') + ' the typical range' : 'Every category is inside the typical range';
-    return { seg, html: '<p><b>' + esc(sum) + '</b> <span class="note">for ' + (b ? 'Bracket ' + b : 'all brackets') + ' (' + ref.n + ' reference decks).</span></p>' +
+    const plainSum = (lowL.length ? '<p>Fewer than most decks: ' + lowL.join(', ') + '.</p>' : '') + (highL.length ? '<p>More than most decks: ' + highL.join(', ') + '.</p>' : '');
+    return { seg, html: '<p><b>' + esc(sum) + '</b> <span class="note">for ' + (b ? 'Bracket ' + b : 'all brackets') + ' (' + ref.n + ' reference decks).</span></p>' + plainSum +
       '<div class="scroll"><table class="t mrows counts"><thead><tr><th>Category</th><th class="n">Deck</th><th class="n">Typical</th><th class="n">Median</th><th>Range</th><th>Status</th><th>Cards</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<p class="note">Typical is the middle half (25th to 75th percentile) of ' + ref.n + ' Archidekt decklists' + (b ? ' tagged Bracket ' + b : '') + ' in data/reference, counted with the same rules as the generator; counterspells use only the ' + ref.nU + ' blue decks. The shaded band on each bar is that range and the mark is this deck. A card counts in every category it matches, and the commander is not counted. It describes what players build, not an optimum.</p>' };
   }
@@ -5761,17 +5777,20 @@ if (typeof module !== 'undefined') module.exports = Builder;
   // Deck › Buy list: what this deck needs that the collection doesn't have
   function renderBuy() {
     const R = App.R, cur = R.settings.budget.cur, set = ownSet(), B = Builder.toBuy(R.commanders, R.deck, set, cur);
-    const fmt = App.buyFmt || 'plain';
+    const fmt = App.buyFmt || 'plain', sort = App.buySort || 'price', front = !!App.buyFront;
+    if (sort === 'name') B.list.sort((a, b) => a.c.n < b.c.n ? -1 : 1); else if (sort === 'type') B.list.sort((a, b) => Engine.typeGroup(a.c).localeCompare(Engine.typeGroup(b.c)) || (b.p || 0) - (a.p || 0));
     const head = '<div class="buy-top"><span class="kv"><span>' + (set ? 'Cards to buy' : 'Nonbasic cards') + '</span><b>' + B.n + '</b></span><span class="kv"><span>Cost</span><b>' + fmtP(B.total) + '</b></span>' +
       (set ? '<span class="kv"><span>Already owned</span><b>' + (deckOwned() ? deckOwned().have : 0) + '</b></span>' : '') + (B.unpriced ? '<span class="note">' + B.unpriced + ' with no price</span>' : '') + '</div>';
     const none = set ? '<p class="note">You own every nonbasic card in this deck. Nothing to buy.</p>' : '';
     const tip = set ? '' : '<div class="msg">No collection saved, so every nonbasic card is listed. <button type="button" class="link" data-go="collection">Add your collection</button> to list only the cards you don\'t own.</div>';
     const rows = B.list.map(x => '<tr><td class="n">' + x.qty + '</td><td class="nm">' + cardLink(x.c) + (R.commanders.includes(x.c) ? ' <span class="chip">commander</span>' : '') + '</td><td class="note bt">' + esc(Engine.typeGroup(x.c)) + '</td><td class="n">' + (x.p == null ? '—' : fmtP(x.p * x.qty)) + '</td></tr>').join('');
     const ctl = '<div class="row"><div class="seg" role="radiogroup" aria-label="Buy list format"><button type="button" data-buyfmt="plain" aria-pressed="' + (fmt === 'plain') + '">1 Card Name</button><button type="button" data-buyfmt="csv" aria-pressed="' + (fmt === 'csv') + '">CSV with prices</button></div>' +
-      '<button type="button" class="primary small" id="buyCopy">Copy</button><button type="button" class="small" id="buySave">Save file</button><span class="note" id="buyNote"></span></div>' +
-      '<textarea id="buyText" rows="5" spellcheck="false" readonly style="margin-top:8px">' + esc(Builder.buyText(B, fmt, cur)) + '</textarea>';
-    $('view').innerHTML = tip + head + (B.list.length ? ctl + '<div class="scroll" style="margin-top:12px"><table class="t buy-t"><thead><tr><th class="n">Qty</th><th>Card</th><th class="bt">Type</th><th class="n">Price</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td></td><td><b>Total</b></td><td class="bt"></td><td class="n"><b>' + fmtP(B.total) + '</b></td></tr></tfoot></table></div>' : none);
+      '<label class="c"><input type="checkbox" id="buyFront"' + (front ? ' checked' : '') + '> Front face names only</label><button type="button" class="primary small" id="buyCopy">Copy</button><button type="button" class="small" id="buySave">Save file</button><span class="note" id="buyNote"></span></div>' +
+      '<textarea id="buyText" rows="5" spellcheck="false" readonly style="margin-top:8px">' + esc(Builder.buyText(B, fmt, cur, front)) + '</textarea>';
+    $('view').innerHTML = tip + head + (B.list.length ? ctl + '<div class="row" style="margin-top:12px"><span class="note">Sort</span><div class="seg" role="radiogroup" aria-label="Sort the buy list">' + [['price', 'Price'], ['name', 'Name'], ['type', 'Type']].map(([k, l]) => '<button type="button" data-buysort="' + k + '" aria-pressed="' + (sort === k) + '">' + l + '</button>').join('') + '</div></div><div class="scroll" style="margin-top:8px"><table class="t buy-t"><thead><tr><th class="n">Qty</th><th>Card</th><th class="bt">Type</th><th class="n">Price</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td></td><td><b>Total</b></td><td class="bt"></td><td class="n"><b>' + fmtP(B.total) + '</b></td></tr></tfoot></table></div>' : none);
     if (!B.list.length) return;
+    $('view').querySelectorAll('[data-buysort]').forEach(b => b.addEventListener('click', () => { App.buySort = b.dataset.buysort; renderBuy(); }));
+    $('buyFront').addEventListener('change', e => { App.buyFront = e.target.checked; renderBuy(); });
     $('view').querySelectorAll('[data-buyfmt]').forEach(b => b.addEventListener('click', () => { App.buyFmt = b.dataset.buyfmt; renderBuy(); }));
     $('buyCopy').addEventListener('click', () => copyText($('buyText').value, $('buyText'), $('buyNote')));
     $('buySave').addEventListener('click', () => saveFile((R.commanders[0].fn || 'deck').replace(/[^\w-]+/g, '_') + '_buy' + (fmt === 'csv' ? '.csv' : '.txt'), $('buyText').value, $('buyNote')));
@@ -6272,7 +6291,7 @@ if (typeof module !== 'undefined') module.exports = Builder;
     const used = hasCap && +cap > 0 ? Math.min(1, total / +cap) : null;
     const K = [
       ['power', 'Power level', 'var(--i-violet)', q.pl.toFixed(1) + '<small> /10</small>', esc(q.plLabel || '')],
-      ['price', 'Total price', 'var(--i-orange)', Engine.fmt(total, cur), hasCap ? (over ? 'over the ' : 'of ') + Engine.fmt(+cap, cur) + ' cap' + (used != null ? ' · ' + Math.round(total / +cap * 100) + '%' : '') : 'no budget cap', over ? 'bad' : '', used],
+      ['price', 'Total price', 'var(--i-orange)', Engine.fmt(total, cur), hasCap ? (over ? 'over the ' : 'of ') + Engine.fmt(+cap, cur) + ' cap' + (used != null ? ' · ' + Math.round(total / +cap * 100) + '%' : '') + (!over && !R.asIs && +cap - total >= Math.max(1, +cap * 0.05) ? ' · ' + Engine.fmt(+cap - total, cur) + ' left: no swap within it scored higher' : '') : 'no budget cap', over ? 'bad' : '', used],
       ['bracket', 'Plays like', 'var(--i-blue)', 'B' + q.minB + '<small> ' + esc((Engine.BRACKETS[q.minB] || {}).name || '') + '</small>', 'you chose B' + R.settings.bracket + (hi ? ' · above it' : q.minB < R.settings.bracket ? ' · fits, uses less than it allows' : ' · fits'), hi ? 'warn' : ''],
       ['win', 'Win turn', 'var(--i-pink)', 'T' + q.win + (q.winRange ? '<small> T' + q.winRange[0] + '–' + q.winRange[1] + '</small>' : ''), q.winSrc === 'simulated combo' ? 'simulated combo' + (q.winRange ? ', middle half of games' : '') : 'from power level · best T' + q.winBest]
     ];

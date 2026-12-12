@@ -103,9 +103,10 @@ const Builder = (function () {
     return { list, n: list.reduce((s, x) => s + x.qty, 0), total: list.reduce((s, x) => s + (x.p || 0) * x.qty, 0), unpriced: list.filter(x => x.p == null).length };
   }
   // "1 Card Name" lines (TCGplayer, Card Kingdom mass entry) or CSV with prices
-  const buyText = (B, fmt, cur) => fmt === 'csv'
-    ? 'Quantity,Name,Price (' + cur + ')\n' + B.list.map(x => x.qty + ',"' + x.c.n.replace(/"/g, '""') + '",' + (x.p == null ? '' : (x.p * x.qty).toFixed(2))).join('\n')
-    : B.list.map(x => x.qty + ' ' + x.c.n).join('\n');
+  // front: the front face only ("Fire" for "Fire // Ice"), for stores that don't take both faces
+  const buyText = (B, fmt, cur, front) => { const nm = c => front ? c.n.split(' // ')[0] : c.n; return fmt === 'csv'
+    ? 'Quantity,Name,Price (' + cur + ')\n' + B.list.map(x => x.qty + ',"' + nm(x.c).replace(/"/g, '""') + '",' + (x.p == null ? '' : (x.p * x.qty).toFixed(2))).join('\n')
+    : B.list.map(x => x.qty + ' ' + nm(x.c)).join('\n'); };
 
   return { ROLE_CATS, themeTag, cmdThemes, cardCats, pool, commanders, breakdown, tally, basicsFor, exportList, toBuy, buyText };
 })();
