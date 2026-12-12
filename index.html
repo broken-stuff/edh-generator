@@ -424,7 +424,7 @@ table.swaps td{vertical-align:top}
 @media (max-width:640px){
   .brand h1 small,.bar .sources{display:none}
   .kpis{gap:8px}
-  .kpi{padding:10px 10px 9px;border-radius:12px}.kpi .ki,.kpi .ks,.kpi .kbar{display:none}.kpi .kh{margin-bottom:2px}.kpi .kl{font-size:calc(11px*var(--fz));color:var(--muted);font-weight:500}
+  .kpi{padding:10px 10px 9px;border-radius:12px}.kpi .ki,.kpi .kbar{display:none}.kpi .ks{white-space:normal;line-height:1.3;font-size:calc(11px*var(--fz))}.kpi .kh{margin-bottom:2px}.kpi .kl{font-size:calc(11px*var(--fz));color:var(--muted);font-weight:500}
   .kpi .kv2 small{display:none}
   .bar{gap:8px}
   .kpi .kv2{font-size:calc(19px*var(--fz))}
@@ -584,6 +584,8 @@ ul.dl{margin:4px 0;padding-left:18px;columns:2;column-gap:20px}
 .own-in textarea{min-height:96px}
 .buy-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:10px}
 .buy-top .kv b{font-size:calc(18px*var(--fz))}
+.an-radar svg .rlow,.an-radar svg .rlow .rs{fill:var(--bad)}
+.buy-t{margin-bottom:6px}
 .an-graphs{margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:760px){.an-graphs{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){.buy-t .bt{display:none}}
@@ -4794,10 +4796,12 @@ if (typeof module !== 'undefined') module.exports = Builder;
   function writeForm(S) {
     document.querySelectorAll('[data-k]').forEach(el => { const v = getPath(S, el.dataset.k); if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v; });
     $('varOut').textContent = (+S.variance).toFixed(2);
-    { const B = Engine.BRACKETS[S.bracket] || {}; $('brHint').textContent = B.name ? 'Bracket ' + S.bracket + ' · games end turn ' + B.turns : ''; }
+    { const B = Engine.BRACKETS[S.bracket] || {}; $('brHint').textContent = B.name ? BR_PLAIN[S.bracket] + ' Games end around turn ' + B.turns + '.' : ''; }
     syncQuick(S); syncFormat();
   }
   /* ---------- quick start: writes into the regular settings ---------- */
+  // the Commander Brackets in plain words, for the Power row on Start
+  const BR_PLAIN = { 1: 'Very casual: theme over power, no strong staples.', 2: 'Casual, about as strong as a store-bought precon.', 3: 'Tuned: some strong staples (up to 3 Game Changers), no early two-card combos.', 4: 'High power: anything legal.', 5: 'Competitive (cEDH): built to win as fast as possible.' };
   const PLANS = {
     balanced: { label: 'Balanced', t: { lands: 37, ramp: 10, draw: 10, removal: 9, wipes: 3, protection: 3, recursion: 2, wincon: 3 }, mv: 3.0 },
     fast: { label: 'Fast', t: { lands: 34, ramp: 12, draw: 9, removal: 8, wipes: 1, protection: 3, recursion: 1, wincon: 5 }, mv: 2.6 },
@@ -5018,11 +5022,11 @@ if (typeof module !== 'undefined') module.exports = Builder;
     $('ownHint').textContent = n ? n.toLocaleString() + ' cards' : 'optional';
     $('tOwn').querySelector('.sn').classList.toggle('done', !!n);
     el.innerHTML = n
-      ? '<p class="note" style="margin:0">Cards you own get a green dot. The deck\'s <b>Buy list</b> shows the ones you don\'t.</p>' +
+      ? '<p class="note" style="margin:0">' + ({ off: 'New decks use any card; yours get a green dot.', prefer: 'New decks use your cards where they fit, and add others where needed.', only: 'New decks use only your cards (plus basic lands).' })[m] + ' The deck\'s <b>Buy list</b> shows what you don\'t own.</p>' +
         '<div class="seg wide" role="radiogroup" aria-label="Use my collection">' + OWN_MODES.map(([k]) => '<button type="button" data-ownmode="' + k + '" aria-pressed="' + (k === m) + '" title="' + esc(OWN_MODES.find(x => x[0] === k)[2]) + '">' + ({ off: 'Any cards', prefer: 'Prefer mine', only: 'Only mine' })[k] + '</button>').join('') + '</div>' +
         '<div class="row"><button type="button" class="small" data-go="collection">Edit collection ›</button><span class="note" id="collNote">' + esc(App.collNote || '') + '</span></div>'
       : '<label class="f own-in">Paste your cards ("1 Sol Ring" or just the name) or a CSV export (Moxfield, Archidekt, ManaBox, Deckbox)<textarea id="collList" rows="4" spellcheck="false" placeholder="1 Sol Ring&#10;1 Cultivate&#10;...">' + esc(App.ownDraft || '') + '</textarea></label>' +
-        '<div class="row"><button type="button" class="small primary" data-own="save">Save</button><label class="small own-file">Load a file <input type="file" id="ownFile" accept=".txt,.csv,text/plain,text/csv"></label><span class="note" id="collNote">' + esc(App.collNote || 'Optional. Stays in this browser.') + '</span></div>';
+        '<div class="row"><button type="button" class="small primary" data-own="save">Save collection</button><label class="small own-file">Load a file <input type="file" id="ownFile" accept=".txt,.csv,text/plain,text/csv"></label><span class="note" id="collNote">' + esc(App.collNote || 'Optional. Stays in this browser.') + '</span></div>';
   }
   /* ---------- Collection page ---------- */
   function renderCollection() {
@@ -5273,6 +5277,12 @@ if (typeof module !== 'undefined') module.exports = Builder;
     g += '<polygon class="rv" points="' + axes.map((a, i) => pt(i, R * Math.max(0.04, a.score / 100))).join(' ') + '"/>';
     return '<svg class="kradar" viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" role="img" aria-label="Balance: ' + esc(axes.map(a => a.label + ' ' + a.score).join(', ')) + '">' + g + '</svg>';
   }
+  const AXIS_PLAIN = {
+    'Speed': 'how early it can threaten to win.', 'Consistency': 'how often it draws a playable hand and finds its key cards.', 'Interaction': 'how well it stops opponents: removal, counterspells, wipes.',
+    'Mana base': 'whether the lands make the right colours on time.', 'Threats': 'how hard its win conditions hit.', 'Mana & ramp': 'enough lands and ramp to cast spells on time.',
+    'Card advantage': 'how well it keeps drawing extra cards.', 'Protection & resilience': 'how well it protects its key cards and recovers from wipes.', 'Synergy': 'how many cards work with each other and the commander.',
+    'Win pressure': 'how many ways it has to actually win.'
+  };
   function radarSVG(axes) {
     const W = 480, H = 320, cx = W / 2, cy = 160, R = 100, n = axes.length;
     const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
@@ -5281,7 +5291,7 @@ if (typeof module !== 'undefined') module.exports = Builder;
     axes.forEach((_, i) => { const [x, y] = pt(i, R); g += '<line class="rg" x1="' + cx + '" y1="' + cy + '" x2="' + x + '" y2="' + y + '"/>'; });
     g += '<polygon class="rv" points="' + axes.map((a, i) => pt(i, R * a.score / 100).join(',')).join(' ') + '"/>';
     axes.forEach((a, i) => { const [x, y] = pt(i, R * a.score / 100); g += '<circle class="rd" cx="' + x + '" cy="' + y + '" r="3"/>'; });
-    axes.forEach((a, i) => { const [x, y] = pt(i, R + 18); const anchor = Math.abs(x - cx) < 8 ? 'middle' : x > cx ? 'start' : 'end'; g += '<text class="lbl rl" x="' + x + '" y="' + (y > cy + 90 ? y + 10 : y - 4) + '" text-anchor="' + anchor + '">' + esc(a.label) + '<tspan class="rs" x="' + x + '" dy="1.15em">' + a.score + '</tspan></text>'; });
+    axes.forEach((a, i) => { const [x, y] = pt(i, R + 18); const anchor = Math.abs(x - cx) < 8 ? 'middle' : x > cx ? 'start' : 'end'; g += '<text class="lbl rl' + (a.score < 50 ? ' rlow' : '') + '" x="' + x + '" y="' + (y > cy + 90 ? y + 10 : y - 4) + '" text-anchor="' + anchor + '">' + esc(a.label) + '<tspan class="rs" x="' + x + '" dy="1.15em">' + a.score + '</tspan></text>'; });
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:' + W + 'px" role="img" aria-label="' + esc(axes.map(a => a.label + ' ' + a.score).join(', ')) + '">' + g + '</svg>';
   }
   function manaLineSVG(sim) {
@@ -5292,7 +5302,7 @@ if (typeof module !== 'undefined') module.exports = Builder;
     g += '<polyline class="ref" points="' + [1, 2, 3, 4, 5, 6, 7, 8].map(t => sx(t) + ',' + sy(t)).join(' ') + '"/>';
     g += '<polyline class="ln" points="' + [1, 2, 3, 4, 5, 6, 7, 8].map(t => sx(t) + ',' + sy(sim.manaByTurn[t])).join(' ') + '"/>';
     for (let t = 1; t <= T; t++) g += '<circle class="rd" cx="' + sx(t) + '" cy="' + sy(sim.manaByTurn[t]) + '" r="2.5"/><text x="' + sx(t) + '" y="' + (H - 7) + '" text-anchor="middle">T' + t + '</text>';
-    g += '<text class="lbl" x="' + (sx(8) - 2) + '" y="' + (sy(sim.manaByTurn[8]) - 7) + '" text-anchor="end">' + sim.manaByTurn[8].toFixed(1) + '</text>';
+    g += '<text class="lbl" x="' + (sx(8) - 8) + '" y="' + (Math.min(sy(sim.manaByTurn[8]), sy(8)) - 8) + '" text-anchor="end">' + sim.manaByTurn[8].toFixed(1) + '</text>';
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:' + W + 'px" role="img" aria-label="Average mana available by turn">' + g + '</svg>';
   }
   const pct = x => Math.round(x * 100) + '%';
@@ -5437,6 +5447,31 @@ if (typeof module !== 'undefined') module.exports = Builder;
     const C = countsHTML(R, App.anSource === 'paste' || X.inp.asIs ? X.power.minBracket : null);
     return '<div class="an-card wide" id="anCounts"><div class="an-top wrap"><h3>Counts against real decks</h3>' + C.seg + '</div>' + C.html + '</div>';
   }
+  // a problem in plain words for the verdict; the exact figures stay in the Problems list
+  const COLOR_NAME = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless' };
+  function plainRec(r, X) {
+    const t = r.text;
+    let m = /^([WUBRGC]) mana:/.exec(t);
+    if (m) {
+      const c = X.mana.colors.find(x => x.color === m[1]), w = c && c.worst, nm = COLOR_NAME[m[1]];
+      if (c && w) return 'Not enough ' + nm + ' mana. ' + c.low + ' card' + (c.low === 1 ? ' is' : 's are') + ' often stuck in hand: ' + w.n + ' needs ' + w.k + ' ' + nm + ' by turn ' + w.t + ' and gets it in only ' + Math.round(w.p * 100) + '% of games. Add ' + nm + ' lands or mana fixing, or swap out the hardest ' + nm + ' cards.';
+    }
+    m = /^Lands: (\d+) \(target (\d+)\)/.exec(t);
+    if (m) return +m[1] < +m[2] ? 'Too few lands: ' + m[1] + ', aim for about ' + m[2] + '. You will miss land drops early.' : 'Too many lands: ' + m[1] + ', aim for about ' + m[2] + '. You will draw lands instead of spells late.';
+    m = /^Lands: (\d+); the curve estimate is ([\d.]+)/.exec(t);
+    if (m) return 'Land count is off for this mana curve: ' + m[1] + ' lands, about ' + Math.round(+m[2]) + ' suit it.';
+    for (const k of ['ramp', 'draw', 'removal', 'wipes', 'protection', 'recursion', 'wincon']) {
+      const L = Engine.SLOT_LABEL[k]; m = t.startsWith(L + ': ') ? /^(\d+) of (\d+)/.exec(t.slice(L.length + 2)) : null;
+      if (m) return 'Short on ' + L.toLowerCase() + ': ' + m[1] + ' cards where decks like this run about ' + m[2] + '.';
+    }
+    m = /^Average MV ([\d.]+) exceeds target ([\d.]+)/.exec(t);
+    if (m) return 'The deck is top-heavy: spells cost ' + m[1] + ' mana on average, aim for about ' + m[2] + '. Cut a few expensive cards for cheaper ones.';
+    m = /^No answer for: (.*)\.$/.exec(t);
+    if (m) return 'Nothing in the deck can remove ' + m[1] + '. Add a card or two that can.';
+    m = /^Anti-synergy: (.*)$/.exec(t);
+    if (m) return 'Some cards work against each other: ' + m[1];
+    return t;
+  }
   // the top of Analysis in plain words: how strong, which bracket and which cards set it, the one thing to fix first, and the next step
   function verdictHTML(X) {
     const P = X.power, W = P.win, b = X.bracket, C = b.cards || {}, minB = P.minBracket;
@@ -5451,12 +5486,13 @@ if (typeof module !== 'undefined') module.exports = Builder;
     const fast = P.minBracketWhy.some(w => /win turn/.test(w));
     const why = marks.length ? 'Counted: ' + marks.join('; ') + (fast ? '; wins by turn ' + W.typical : '') + '.' : fast ? 'No bracket-limited cards, but it wins by turn ' + W.typical + ', faster than lower brackets expect.' : 'No Game Changers, two-card infinites, mass land denial or extra turns.';
     const top = rankedRecs(X).filter(r => r.sev === 'high' || r.sev === 'med')[0];
-    const fix = top ? esc(top.text.replace(/\s*[^.]*:$/, '') || top.text) : 'Nothing serious. Every role count and color source is in range.';
+    const plain = top ? plainRec(top, X) : '';
+    const fix = top ? esc(plain === top.text ? (top.text.replace(/\s*[^.]*:$/, '') || top.text) : plain) : 'Nothing serious. Every role count and color source is in range.';
     const hi = set && minB > set;
     const imp = App.anSource !== 'paste' && App.impMsg && App.chain && App.chain.env && App.chain.env.imported ? '<p class="note">' + esc(App.impMsg) + '</p>' : '';
     return '<div class="verdict" id="anVerdict">' + imp +
-      '<p><b>Power ' + P.pl.toFixed(1) + ' of 10</b> (' + esc(P.label) + '), wins around <b>turn ' + W.typical + '</b>. Plays like <b>Bracket ' + minB + '</b>' + (hi ? ', above the Bracket ' + set + ' you chose' : '') + '. <span class="note">' + why + '</span></p>' +
-      '<p><b>Fix first:</b> ' + fix + '</p>' +
+      '<p><b>Power ' + P.pl.toFixed(1) + ' of 10</b> (' + esc(P.label) + '), wins around <b>turn ' + W.typical + '</b>. Plays like <b>Bracket ' + minB + '</b>' + (set ? (hi ? ', above the Bracket ' + set + ' you chose' : minB < set ? ', inside the Bracket ' + set + ' you chose: it uses fewer strong cards than B' + set + ' allows' : ', the bracket you chose') : '') + '. <span class="note">' + why + '</span></p>' +
+      '<p><b>Fix first:</b> ' + fix + (top && App.anSource !== 'paste' ? ' <button type="button" class="link" data-go="changes">Fix it on Improve ›</button>' : '') + '</p>' + (top && plain !== top.text ? '<p class="note">Detail: ' + esc(top.text.replace(/\s*[^.]*:$/, '') || top.text) + '</p>' : '') +
       (X.deckSize + X.cmds.length !== 100 ? '<p><span class="st fail">' + (X.deckSize + X.cmds.length) + ' cards, not 100</span>' + (App.anSource !== 'paste' ? fillBtnHTML() : '') + '</p>' : '') + '</div>';
   }
   // the end of Analysis: hand-off to Improve, where the swaps are measured
@@ -5560,7 +5596,9 @@ if (typeof module !== 'undefined') module.exports = Builder;
     // the two profiles at full size: the five power vectors (as ScryCheck draws them) and the eight fundamentals
     // the graphs, under the verdict: both profiles at full size, the mana curve and mana by turn
     const curve = [0, 0, 0, 0, 0, 0, 0, 0]; for (const e of (X.inp && X.inp.deck) || []) if (!Engine.analyze(e.c).isLand) curve[Math.min(7, Math.floor(e.c.cmc || 0))] += e.qty;
-    const radars = '<div class="an-grid top an-radar an-graphs"><div class="an-card"><h3>Power vectors</h3>' + radarSVG(P.vectors) + '</div><div class="an-card"><h3>Fundamentals</h3>' + radarSVG(X.axes) + '</div>' +
+    const weak = A => { const w = A.filter(a => a.score < 50).sort((a, b) => a.score - b.score); return w.length ? 'Weak (below 50): ' + w.map(a => esc(a.label) + ' ' + a.score).join(', ') + '.' : 'No weak spots (all 50 or more).'; };
+    const meanings = (A, D) => '<details class="tdet"><summary class="note">What these mean</summary><ul class="note">' + A.map(a => '<li><b>' + esc(a.label) + ':</b> ' + esc(D[a.label] || '') + '</li>').join('') + '</ul></details>';
+    const radars = '<div class="an-grid top an-radar an-graphs"><div class="an-card"><h3>Power vectors</h3><p class="note">How strong the deck is, scored 0 to 100 on each point; further out is stronger. ' + weak(P.vectors) + '</p>' + radarSVG(P.vectors) + meanings(P.vectors, AXIS_PLAIN) + '</div><div class="an-card"><h3>Fundamentals</h3><p class="note">How well the deck is built, 0 to 100; further out is better. ' + weak(X.axes) + '</p>' + radarSVG(X.axes) + meanings(X.axes, AXIS_PLAIN) + '</div>' +
       '<div class="an-card"><h3>Mana curve</h3>' + curveSVG(curve) + '<p class="note">Nonland cards by mana value; average ' + X.avgMV.toFixed(2) + '.</p></div>' +
       '<div class="an-card"><h3>Mana by turn</h3>' + manaLineSVG(s) + '<p class="note">Average mana available each turn in ' + s.games.toLocaleString() + ' simulated games (line) against one land a turn (dashed).</p></div></div>';
     const overview = verdictHTML(X) + radars + anNextHTML(X) + recs + anCountsHTML(X);
@@ -5728,7 +5766,7 @@ if (typeof module !== 'undefined') module.exports = Builder;
       (set ? '<span class="kv"><span>Already owned</span><b>' + (deckOwned() ? deckOwned().have : 0) + '</b></span>' : '') + (B.unpriced ? '<span class="note">' + B.unpriced + ' with no price</span>' : '') + '</div>';
     const none = set ? '<p class="note">You own every nonbasic card in this deck. Nothing to buy.</p>' : '';
     const tip = set ? '' : '<div class="msg">No collection saved, so every nonbasic card is listed. <button type="button" class="link" data-go="collection">Add your collection</button> to list only the cards you don\'t own.</div>';
-    const rows = B.list.map(x => '<tr><td class="n">' + x.qty + '</td><td class="nm">' + cardLink(x.c) + '</td><td class="note bt">' + esc(Engine.typeGroup(x.c)) + '</td><td class="n">' + (x.p == null ? '—' : fmtP(x.p * x.qty)) + '</td></tr>').join('');
+    const rows = B.list.map(x => '<tr><td class="n">' + x.qty + '</td><td class="nm">' + cardLink(x.c) + (R.commanders.includes(x.c) ? ' <span class="chip">commander</span>' : '') + '</td><td class="note bt">' + esc(Engine.typeGroup(x.c)) + '</td><td class="n">' + (x.p == null ? '—' : fmtP(x.p * x.qty)) + '</td></tr>').join('');
     const ctl = '<div class="row"><div class="seg" role="radiogroup" aria-label="Buy list format"><button type="button" data-buyfmt="plain" aria-pressed="' + (fmt === 'plain') + '">1 Card Name</button><button type="button" data-buyfmt="csv" aria-pressed="' + (fmt === 'csv') + '">CSV with prices</button></div>' +
       '<button type="button" class="primary small" id="buyCopy">Copy</button><button type="button" class="small" id="buySave">Save file</button><span class="note" id="buyNote"></span></div>' +
       '<textarea id="buyText" rows="5" spellcheck="false" readonly style="margin-top:8px">' + esc(Builder.buyText(B, fmt, cur)) + '</textarea>';
@@ -6235,14 +6273,14 @@ if (typeof module !== 'undefined') module.exports = Builder;
     const K = [
       ['power', 'Power level', 'var(--i-violet)', q.pl.toFixed(1) + '<small> /10</small>', esc(q.plLabel || '')],
       ['price', 'Total price', 'var(--i-orange)', Engine.fmt(total, cur), hasCap ? (over ? 'over the ' : 'of ') + Engine.fmt(+cap, cur) + ' cap' + (used != null ? ' · ' + Math.round(total / +cap * 100) + '%' : '') : 'no budget cap', over ? 'bad' : '', used],
-      ['bracket', 'Bracket', 'var(--i-blue)', 'B' + R.settings.bracket + '<small> ' + esc(Engine.BRACKETS[R.settings.bracket].name) + '</small>', hi ? 'cards play like B' + q.minB : 'cards fit B' + R.settings.bracket, hi ? 'warn' : ''],
+      ['bracket', 'Plays like', 'var(--i-blue)', 'B' + q.minB + '<small> ' + esc((Engine.BRACKETS[q.minB] || {}).name || '') + '</small>', 'you chose B' + R.settings.bracket + (hi ? ' · above it' : q.minB < R.settings.bracket ? ' · fits, uses less than it allows' : ' · fits'), hi ? 'warn' : ''],
       ['win', 'Win turn', 'var(--i-pink)', 'T' + q.win + (q.winRange ? '<small> T' + q.winRange[0] + '–' + q.winRange[1] + '</small>' : ''), q.winSrc === 'simulated combo' ? 'simulated combo' + (q.winRange ? ', middle half of games' : '') : 'from power level · best T' + q.winBest]
     ];
     const KO = ['power', 'bracket', 'win', 'price']; K.sort((a, b) => KO.indexOf(a[0]) - KO.indexOf(b[0]));
     el.innerHTML = K.map(([k, l, c, v, sub, cls, bar]) => '<div class="kpi' + (cls ? ' ' + cls : '') + '"><div class="kh"><span class="ki" style="background:' + c + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + KI[k] + '</svg></span><span class="kl">' + l + '</span></div><div class="kv2">' + v + '</div>' +
       (bar != null ? '<div class="kbar"><i style="width:' + (bar * 100).toFixed(1) + '%"></i></div>' : '') + '<div class="ks">' + sub + '</div></div>').join('');
     el.title = 'Power, bracket and win turn from ' + q.games.toLocaleString() + ' simulated games of the current list. Fundamentals and balance are on Analysis.';
-    mini.innerHTML = [['Power', q.pl.toFixed(1)], ['Bracket', 'B' + R.settings.bracket + (hi ? ' (plays B' + q.minB + ')' : ''), hi ? 'warn' : ''], ['Win', 'T' + q.win], ['Price', Engine.fmt(total, cur) + (hasCap ? ' / ' + Engine.fmt(+cap, cur) : ''), over ? 'bad' : '']]
+    mini.innerHTML = [['Power', q.pl.toFixed(1)], ['Plays like', 'B' + q.minB + ' (chose B' + R.settings.bracket + ')', hi ? 'warn' : ''], ['Win', 'T' + q.win], ['Price', Engine.fmt(total, cur) + (hasCap ? ' / ' + Engine.fmt(+cap, cur) : ''), over ? 'bad' : '']]
       .map(([k, v, c]) => '<div' + (c ? ' class="' + c + '"' : '') + '><span>' + k + '</span><b>' + v + '</b></div>').join('');
     el.classList.remove('hidden'); syncMini();
   }
@@ -7155,7 +7193,10 @@ if (typeof module !== 'undefined') module.exports = Builder;
     const saveOwn = t => {
       App.ownDraft = null;
       if (t === App.S.owned.list) { App.collNote = 'No change.'; renderView(); return; }
-      App.S.owned.list = t; persistSettings();
+      const first = !App.S.owned.list && t.trim();
+      App.S.owned.list = t;
+      if (first && (App.S.owned.mode || 'off') === 'off') { App.S.owned.mode = 'prefer'; LS.set('edhgen.ownPrev', 'prefer'); } // a first collection is meant to be used
+      persistSettings();
       const o = ownedCards(); App.collNote = o ? 'Saved: ' + o.set.size.toLocaleString() + ' cards recognised' + (o.miss ? ', ' + o.miss + ' not found' : '') + '.' : 'Saved.';
       ownChanged();
     };
