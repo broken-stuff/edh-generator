@@ -3,13 +3,13 @@
  "files": [
   {
    "name": "aliases.json",
-   "size": 29008,
-   "sha256": "59485daf186b28acc51e5a8c199a0e0699cd9a61bec7e4b9fe70451577ebd63e"
+   "size": 29152,
+   "sha256": "952848274fbe93fd14147f632b868cd367639427d9a50351d5d5d940380a15ef"
   },
   {
-   "name": "oracle-cards-20261207100202.jsonl.gz",
-   "size": 7192505,
-   "sha256": "c2326520f9be2390b737648a529072ff586d0f8fae595350df10028869fb4c5a"
+   "name": "oracle-cards-20261214220203.jsonl.gz",
+   "size": 7193314,
+   "sha256": "e190f744fda4eac61ea01573442d62d7585a3436638c0e12f6a231e11fe704d7"
   },
   {
    "name": "rarity.json",
@@ -19,7 +19,7 @@
  ],
  "spellbook": {
   "manifest": "spellbook/manifest.json",
-  "variants": 126643,
-  "timestamp": "2026-12-07T18:15:44.603226+00:00"
+  "variants": 129700,
+  "timestamp": "2026-12-15T00:11:36.681658+00:00"
  }
 }
